@@ -1,0 +1,26 @@
+{
+  "service": "sandbox-runner",
+  "version": "0.2.0",
+  "status": "modular_monolith_contract",
+  "owning_bounded_context": "quality_sandbox",
+  "sync_rest_prefix": "/api/v1/sandbox",
+  "sandbox_policy": {
+    "uid": 65534,
+    "network": "none",
+    "readonly_rootfs": true,
+    "zero_tests_never_pass": true
+  },
+  "inbound_command_topics": [
+    "quality.run_isolated_tests",
+    "quality.review_stage"
+  ],
+  "outbound_event_topics": [
+    "quality.sandbox_executed",
+    "quality.independent_qa_decided"
+  ],
+  "owns_tables": [
+    "model_providers",
+    "model_decisions",
+    "qa_runs"
+  ]
+}

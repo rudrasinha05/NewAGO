@@ -1,0 +1,17 @@
+{
+  "algorithm": "sha256-lf",
+  "migrations": {
+    "001_identity_rbac_sessions.sql": "691d59cf48a2f8981eec33b15b2007860168bb133959f35e6ac229fc269d7bb9",
+    "002_org_hierarchy_board.sql": "6aaa818f8435270875f77266a4a38adf3c015af64e507d12e96853a4433ddb9e",
+    "003_constitution_dna.sql": "1e767a9f9d3b53a0c433ab975f5da861f45b01584d67fdafb1a4e232e7c5ea7d",
+    "004_skills_library.sql": "3451ee22079c8b9fc73927c42515520032a853ce073701c76fe83cc39c588681",
+    "005_projects_modules_stages.sql": "db85cb6122f35861e2f47f6d66e3fdb6761db24611586f1cc033aed6953ecc34",
+    "006_tasks_attempts_approvals.sql": "87cf82ba5379aee38131a1ff94d9a65e1f3e1519d88237a9ccf30183256c84f3",
+    "007_models_and_qa.sql": "6273f9005df31e34fd4400bdb7c5636a078a6822adc39d6044749f99d862e524",
+    "008_github_releases_bugs.sql": "a6c5393ca180e822c02290161caaa93d98d3200823b5971f65631ac4e8da287f",
+    "009_memory_and_knowledge_graph.sql": "ca003ab40c1677a526a1304df807cde23619f06f18b27922dede779e14e93e6b",
+    "010_outbox_and_audit.sql": "d3031c5b35cac8da7515b476c7c7931d55c2c0db5c05881490e9df1906767e27",
+    "011_economics_and_marketplace.sql": "b5f44ba528f62d5914222f4af8d0723dbdff8fd8121c5b7217790bc734bb0a2c",
+    "012_calendar_and_digital_twin.sql": "f88e2325552830b7c41c1f670bc82b6e5fd1aeeddf770a20058b6b4b92dd1d83"
+  }
+}

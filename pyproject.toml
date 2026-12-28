@@ -1,0 +1,27 @@
+[project]
+name = "ago-workspace"
+version = "0.2.0"
+description = "AGO — Autonomous Governed Organization OS Python Workspace"
+requires-python = ">=3.11"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 108
+src = ["apps/backend"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+ignore = ["S101", "B008"]
+
+[tool.pytest.ini_options]
+pythonpath = ["apps/backend"]
+testpaths = ["apps/backend/tests"]
+asyncio_mode = "auto"
+
+[tool.mypy]
+python_version = "3.11"
+mypy_path = "apps/backend"
+strict = false
+check_untyped_defs = true
+disallow_any_generics = false
+warn_unused_ignores = true

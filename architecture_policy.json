@@ -1,0 +1,150 @@
+{
+  "policy_id": "ago-architecture-policy",
+  "policy_version": "2.0.0",
+  "owner": "Founder (rudrasinha05)",
+  "enforces_sections": ["S01", "S02", "S03", "S04", "S05", "S07", "S14", "S29", "ACC-14", "LOC-003", "LOC-010"],
+  "layers": {
+    "domain": {
+      "packages": ["ago.domain"],
+      "description": "Pure DDD bounded contexts, aggregates, domain events, and Corporate Constitution. Zero framework or DB driver coupling.",
+      "allowed_ago_dependencies": ["ago.domain"],
+      "forbidden_external_prefixes": [
+        "fastapi",
+        "starlette",
+        "uvicorn",
+        "psycopg",
+        "psycopg2",
+        "psycopg_pool",
+        "asyncpg",
+        "sqlalchemy",
+        "httpx",
+        "requests"
+      ]
+    },
+    "shared": {
+      "packages": ["ago.config"],
+      "description": "Typed fail-closed runtime configuration and secret redaction.",
+      "allowed_ago_dependencies": ["ago.config"],
+      "forbidden_external_prefixes": [
+        "fastapi",
+        "starlette",
+        "psycopg",
+        "asyncpg",
+        "httpx"
+      ]
+    },
+    "infrastructure": {
+      "packages": ["ago.db"],
+      "description": "PostgreSQL pool, checksum-verified additive SQL migrations, local object storage, and preflight doctor.",
+      "allowed_ago_dependencies": ["ago.db", "ago.config", "ago.domain"],
+      "forbidden_external_prefixes": [
+        "fastapi",
+        "starlette"
+      ]
+    },
+    "application": {
+      "packages": ["ago.modules", "ago.ai", "ago.qa", "ago.projects", "ago.github"],
+      "description": "Application services, multi-provider AI orchestration, isolated Docker QA sandbox, Prototype+Integration project pipeline, and governed GitHub adapter.",
+      "allowed_ago_dependencies": [
+        "ago.domain",
+        "ago.config",
+        "ago.db",
+        "ago.modules",
+        "ago.ai",
+        "ago.qa",
+        "ago.projects",
+        "ago.github"
+      ],
+      "forbidden_external_prefixes": []
+    },
+    "presentation": {
+      "packages": ["ago.routers_core", "ago.routers_exec"],
+      "description": "FastAPI APIRouter modules mapping HTTP requests to application and domain contracts.",
+      "allowed_ago_dependencies": [
+        "ago.routers_core",
+        "ago.routers_exec",
+        "ago.modules",
+        "ago.ai",
+        "ago.qa",
+        "ago.projects",
+        "ago.github",
+        "ago.db",
+        "ago.config",
+        "ago.domain"
+      ],
+      "forbidden_external_prefixes": []
+    },
+    "composition_root": {
+      "packages": ["ago.main", "ago"],
+      "description": "FastAPI composition root, lifespan preflight, exception mapping, and optional router mounting.",
+      "allowed_ago_dependencies": [
+        "ago",
+        "ago.main",
+        "ago.config",
+        "ago.db",
+        "ago.domain",
+        "ago.modules",
+        "ago.ai",
+        "ago.qa",
+        "ago.projects",
+        "ago.github",
+        "ago.routers_core",
+        "ago.routers_exec"
+      ],
+      "forbidden_external_prefixes": []
+    }
+  },
+  "module_dependency_rules": {
+    "forbidden_edges": [
+      {
+        "from": "ago.routers_core",
+        "to": "ago.routers_exec",
+        "reason": "Core organizational routers and execution/sandbox routers must remain decoupled (S14 A14.02)."
+      },
+      {
+        "from": "ago.routers_exec",
+        "to": "ago.routers_core",
+        "reason": "Execution/sandbox routers must not import core organizational routers directly (S14 A14.02)."
+      },
+      {
+        "from": "ago.ai",
+        "to": "ago.github",
+        "reason": "AI model connectors must never directly invoke GitHub writes without governed pipeline & approval (AI-010, GIT-003)."
+      },
+      {
+        "from": "ago.qa",
+        "to": "ago.github",
+        "reason": "Isolated QA sandbox must never directly write to GitHub repositories (QA-002, GIT-003)."
+      }
+    ]
+  },
+  "monorepo_boundaries": {
+    "required_services": [
+      "brain-gateway",
+      "workforce-orchestrator",
+      "sandbox-runner",
+      "knowledge-memory",
+      "delivery-github",
+      "digital-twin"
+    ],
+    "shared_packages_forbidden_app_imports": [
+      "apps/web",
+      "apps/backend",
+      "@ago/web"
+    ]
+  },
+  "constitutional_guard_requirements": {
+    "required_law_ids": [
+      "LAW-001",
+      "LAW-002",
+      "LAW-003",
+      "LAW-004",
+      "LAW-005",
+      "LAW-006",
+      "LAW-007"
+    ],
+    "forbid_seed_inserts_in_migrations": true,
+    "minimum_migration_count": 12
+  },
+  "reviewed_exceptions": []
+}

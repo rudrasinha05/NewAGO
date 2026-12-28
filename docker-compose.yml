@@ -1,0 +1,63 @@
+name: ago-local
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: "no"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ago_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ago_local_dev_only}
+      POSTGRES_DB: ${POSTGRES_DB:-ago}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - ago_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-ago_app} -d $${POSTGRES_DB:-ago}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    security_opt:
+      - no-new-privileges:true
+
+  redis:
+    image: redis:7-alpine
+    profiles: ["cache"]
+    restart: "no"
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    security_opt:
+      - no-new-privileges:true
+
+  backend:
+    image: python:3.12-slim
+    profiles: ["preview"]
+    restart: "no"
+    user: "65534:65534"
+    working_dir: /workspace/apps/backend
+    environment:
+      AGO_ENV: development
+      AGO_BIND_HOST: 0.0.0.0
+      AGO_API_PORT: "8000"
+      AGO_AUTO_MIGRATE: "false"
+      AGO_ALLOW_SEED_DATA: "false"
+      AGO_ALLOW_PAID_CLOUD_APIS: "false"
+      AGO_DATABASE_URL: postgresql://${POSTGRES_USER:-ago_app}:${POSTGRES_PASSWORD:-ago_local_dev_only}@postgres:5432/${POSTGRES_DB:-ago}
+      PYTHONPATH: /workspace/apps/backend
+    volumes:
+      - ./:/workspace:ro
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ["uvicorn", "ago.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  ago_pgdata:

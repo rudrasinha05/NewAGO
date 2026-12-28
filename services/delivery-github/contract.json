@@ -1,0 +1,26 @@
+{
+  "service": "delivery-github",
+  "version": "0.2.0",
+  "status": "modular_monolith_contract",
+  "owning_bounded_context": "delivery_github",
+  "sync_rest_prefix": "/api/v1/delivery",
+  "delivery_policy": {
+    "default_verification_state": "not_verified",
+    "exact_parent_non_force_only": true,
+    "auto_merge": false,
+    "no_blind_retry": true
+  },
+  "inbound_command_topics": [
+    "delivery.commit_verified_sha",
+    "delivery.open_draft_pr"
+  ],
+  "outbound_event_topics": [
+    "delivery.github_commit_verified",
+    "delivery.release_published"
+  ],
+  "owns_tables": [
+    "github_bindings",
+    "releases",
+    "bugs"
+  ]
+}

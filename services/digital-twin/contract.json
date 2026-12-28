@@ -1,0 +1,24 @@
+{
+  "service": "digital-twin",
+  "version": "0.2.0",
+  "status": "modular_monolith_contract",
+  "owning_bounded_context": "observability_twin",
+  "sync_rest_prefix": "/api/v1/digital-twin",
+  "simulation_policy": {
+    "auto_apply_to_production": false,
+    "requires_founder_authorization": true
+  },
+  "inbound_command_topics": [
+    "twin.capture_snapshot",
+    "twin.simulate_what_if"
+  ],
+  "outbound_event_topics": [
+    "twin.simulation_completed",
+    "audit.entry_sealed"
+  ],
+  "owns_tables": [
+    "digital_twin_snapshots",
+    "calendar_events",
+    "audit_logs"
+  ]
+}

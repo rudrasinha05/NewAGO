@@ -1,0 +1,27 @@
+{
+  "service": "workforce-orchestrator",
+  "version": "0.2.0",
+  "status": "modular_monolith_contract",
+  "owning_bounded_context": "workforce_org",
+  "sync_rest_prefix": "/api/v1/workforce",
+  "inbound_command_topics": [
+    "workforce.assign_stage",
+    "projects.dispatch_task"
+  ],
+  "outbound_event_topics": [
+    "workforce.employee_assigned",
+    "projects.task_attempt_started",
+    "projects.task_attempt_finished",
+    "projects.module_integrated"
+  ],
+  "owns_tables": [
+    "departments",
+    "employees",
+    "projects",
+    "project_modules",
+    "stages",
+    "tasks",
+    "task_attempts",
+    "approvals"
+  ]
+}

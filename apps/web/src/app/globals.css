@@ -1,0 +1,594 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * AGO Executive Design System Foundation
+ * WCAG 2.1 AA compliant dark ("Obsidian Slate") & light ("Archival Paper") themes.
+ * Zero cliché purple-on-dark, zero gradient headlines, zero grid mesh overlays.
+ * Signal Crimson (--ago-running) strictly reserved for persisted active task execution (VIS-002 / VIS-003).
+ */
+
+:root,
+[data-theme="dark"] {
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
+
+  --ago-bg: #0e1116;
+  --ago-surface: #151921;
+  --ago-elevated: #1c222d;
+  --ago-hover: #232a37;
+  --ago-border: #2a3241;
+  --ago-border-strong: #3c475c;
+
+  --ago-ink: #f1f5f9;
+  --ago-muted: #b6c2d2;
+  --ago-subtle: #8b99af;
+
+  --ago-accent: #5b9bf8;
+  --ago-accent-strong: #2563eb;
+  --ago-accent-soft: rgba(91, 155, 248, 0.14);
+
+  --ago-running: #ef4444;
+  --ago-running-soft: rgba(239, 68, 68, 0.14);
+
+  --ago-verified: #34d399;
+  --ago-verified-soft: rgba(52, 211, 153, 0.13);
+
+  --ago-warning: #fbbf24;
+  --ago-warning-soft: rgba(251, 191, 36, 0.14);
+
+  --ago-focus-ring: #60a5fa;
+  --ago-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.28);
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --ago-bg: #f6f8fa;
+  --ago-surface: #ffffff;
+  --ago-elevated: #eef2f6;
+  --ago-hover: #e4eaf1;
+  --ago-border: #cfd7e3;
+  --ago-border-strong: #9aa8bc;
+
+  --ago-ink: #0f172a;
+  --ago-muted: #334155;
+  --ago-subtle: #475569;
+
+  --ago-accent: #1d4ed8;
+  --ago-accent-strong: #1e40af;
+  --ago-accent-soft: rgba(29, 78, 216, 0.1);
+
+  --ago-running: #dc2626;
+  --ago-running-soft: rgba(220, 38, 38, 0.1);
+
+  --ago-verified: #047857;
+  --ago-verified-soft: rgba(4, 120, 87, 0.1);
+
+  --ago-warning: #92400e;
+  --ago-warning-soft: rgba(180, 83, 9, 0.11);
+
+  --ago-focus-ring: #1d4ed8;
+  --ago-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 20px rgba(15, 23, 42, 0.06);
+  color-scheme: light;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--ago-bg);
+    color: var(--ago-ink);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--ago-bg);
+    color: var(--ago-ink);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--ago-focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+.ago-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Skip link for WCAG 2.1 AA keyboard navigation */
+.ago-skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0.5rem;
+  z-index: 100;
+  padding: 0.5rem 0.875rem;
+  border-radius: 0.375rem;
+  background: var(--ago-accent-strong);
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+
+.ago-skip-link:focus {
+  left: 0.75rem;
+}
+
+/* Shared Design System Primitives (@ago/ui) */
+.ago-panel {
+  background-color: var(--ago-surface);
+  border: 1px solid var(--ago-border);
+  border-radius: 0.5rem;
+  box-shadow: var(--ago-shadow);
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+/* VIS-002: Strictly reserved red border for persisted running task records ONLY */
+.ago-panel-running {
+  border-color: var(--ago-running);
+  box-shadow: 0 0 0 1px var(--ago-running), var(--ago-shadow);
+}
+
+.ago-panel-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.95rem 1.15rem;
+  border-bottom: 1px solid var(--ago-border);
+}
+
+.ago-panel-heading-group {
+  min-width: 0;
+}
+
+.ago-panel-title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ago-ink);
+}
+
+.ago-panel-subtitle {
+  margin: 0.2rem 0 0;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--ago-muted);
+}
+
+.ago-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ago-panel-body {
+  padding: 1.05rem 1.15rem;
+}
+
+/* Metric Strip */
+.ago-metric-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.ago-metric-cell {
+  background-color: var(--ago-surface);
+  border: 1px solid var(--ago-border);
+  border-radius: 0.5rem;
+  padding: 0.85rem 1rem;
+}
+
+.ago-metric-label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ago-muted);
+}
+
+.ago-metric-value {
+  margin: 0.3rem 0 0;
+  font-size: 1.25rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ago-ink);
+}
+
+.ago-metric-detail {
+  margin: 0.25rem 0 0;
+  font-size: 0.76rem;
+  color: var(--ago-subtle);
+}
+
+/* Buttons */
+.ago-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  border-radius: 0.375rem;
+  font-weight: 550;
+  line-height: 1.2;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, transform 80ms ease;
+  white-space: nowrap;
+}
+
+.ago-btn:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+
+.ago-btn-sm {
+  padding: 0.35rem 0.65rem;
+  font-size: 0.78rem;
+}
+
+.ago-btn-md {
+  padding: 0.48rem 0.85rem;
+  font-size: 0.83rem;
+}
+
+.ago-btn-lg {
+  padding: 0.62rem 1.05rem;
+  font-size: 0.88rem;
+}
+
+.ago-btn-primary {
+  background-color: var(--ago-accent-strong);
+  border-color: var(--ago-accent-strong);
+  color: #ffffff;
+}
+
+.ago-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.ago-btn-secondary {
+  background-color: var(--ago-elevated);
+  border-color: var(--ago-border);
+  color: var(--ago-ink);
+}
+
+.ago-btn-secondary:hover:not(:disabled) {
+  background-color: var(--ago-hover);
+  border-color: var(--ago-border-strong);
+}
+
+.ago-btn-ghost {
+  background-color: transparent;
+  border-color: transparent;
+  color: var(--ago-muted);
+}
+
+.ago-btn-ghost:hover:not(:disabled) {
+  background-color: var(--ago-elevated);
+  color: var(--ago-ink);
+}
+
+.ago-btn-danger {
+  background-color: var(--ago-running-soft);
+  border-color: var(--ago-running);
+  color: var(--ago-ink);
+}
+
+.ago-btn-danger:hover:not(:disabled) {
+  background-color: var(--ago-running);
+  color: #ffffff;
+}
+
+.ago-spinner {
+  width: 0.85rem;
+  height: 0.85rem;
+  border-radius: 9999px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: ago-spin 650ms linear infinite;
+}
+
+@keyframes ago-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Badges & Truthful Verification Indicators */
+.ago-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.18rem 0.52rem;
+  border-radius: 0.28rem;
+  font-size: 0.73rem;
+  font-weight: 600;
+  line-height: 1.35;
+  border: 1px solid var(--ago-border);
+  background-color: var(--ago-elevated);
+  color: var(--ago-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.ago-status-dot {
+  width: 0.44rem;
+  height: 0.44rem;
+  border-radius: 9999px;
+  background-color: currentColor;
+}
+
+.ago-badge-running {
+  background-color: var(--ago-running-soft);
+  border-color: var(--ago-running);
+  color: var(--ago-ink);
+}
+
+.ago-badge-running .ago-status-dot {
+  background-color: var(--ago-running);
+}
+
+.ago-badge-waiting,
+.ago-badge-proposed,
+.ago-badge-tone-info {
+  background-color: var(--ago-accent-soft);
+  border-color: var(--ago-accent);
+  color: var(--ago-ink);
+}
+
+.ago-badge-waiting .ago-status-dot,
+.ago-badge-proposed .ago-status-dot {
+  background-color: var(--ago-accent);
+}
+
+.ago-badge-idle,
+.ago-badge-unknown,
+.ago-badge-tone-neutral {
+  background-color: var(--ago-elevated);
+  border-color: var(--ago-border);
+  color: var(--ago-muted);
+}
+
+.ago-badge-blocked,
+.ago-badge-partial,
+.ago-badge-tone-warning {
+  background-color: var(--ago-warning-soft);
+  border-color: var(--ago-warning);
+  color: var(--ago-ink);
+}
+
+.ago-badge-failed,
+.ago-badge-tone-danger {
+  background-color: var(--ago-running-soft);
+  border-color: var(--ago-running);
+  color: var(--ago-ink);
+}
+
+.ago-badge-verified,
+.ago-badge-tone-success {
+  background-color: var(--ago-verified-soft);
+  border-color: var(--ago-verified);
+  color: var(--ago-ink);
+}
+
+/* GIT-007: Honest Not verified state — clear neutral-amber outline, never fake green */
+.ago-badge-not-verified {
+  background-color: var(--ago-elevated);
+  border-style: dashed;
+  border-color: var(--ago-border-strong);
+  color: var(--ago-muted);
+}
+
+/* BUS-001: Virtual Credits labeled explicitly as not money */
+.ago-credit-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.16rem 0.5rem;
+  border-radius: 0.28rem;
+  border: 1px solid var(--ago-border);
+  background-color: var(--ago-elevated);
+  color: var(--ago-ink);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Form Inputs */
+.ago-input,
+.ago-select,
+.ago-textarea {
+  width: 100%;
+  border-radius: 0.375rem;
+  border: 1px solid var(--ago-border);
+  background-color: var(--ago-bg);
+  color: var(--ago-ink);
+  padding: 0.48rem 0.7rem;
+  font-size: 0.84rem;
+  line-height: 1.4;
+  transition: border-color 120ms ease;
+}
+
+.ago-input::placeholder,
+.ago-textarea::placeholder {
+  color: var(--ago-subtle);
+}
+
+.ago-input:hover,
+.ago-select:hover,
+.ago-textarea:hover {
+  border-color: var(--ago-border-strong);
+}
+
+.ago-label {
+  display: block;
+  margin-bottom: 0.3rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ago-muted);
+}
+
+/* Tabs */
+.ago-tablist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  border-bottom: 1px solid var(--ago-border);
+  padding-bottom: 0.5rem;
+}
+
+.ago-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.42rem 0.75rem;
+  border-radius: 0.375rem;
+  font-size: 0.82rem;
+  font-weight: 550;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ago-muted);
+  cursor: pointer;
+}
+
+.ago-tab:hover {
+  background-color: var(--ago-elevated);
+  color: var(--ago-ink);
+}
+
+.ago-tab-active {
+  background-color: var(--ago-elevated);
+  border-color: var(--ago-border-strong);
+  color: var(--ago-ink);
+}
+
+.ago-tab-count {
+  padding: 0.05rem 0.38rem;
+  border-radius: 0.25rem;
+  font-size: 0.7rem;
+  font-family: var(--font-mono);
+  background-color: var(--ago-bg);
+  color: var(--ago-muted);
+}
+
+.ago-tabpanel {
+  padding-top: 0.95rem;
+}
+
+/* Data Tables */
+.ago-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.ago-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.ago-th {
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--ago-border);
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ago-muted);
+  white-space: nowrap;
+}
+
+.ago-td {
+  padding: 0.68rem 0.75rem;
+  border-bottom: 1px solid var(--ago-border);
+  color: var(--ago-ink);
+  vertical-align: top;
+}
+
+.ago-td-empty {
+  padding: 1.5rem 0.75rem;
+  text-align: center;
+  color: var(--ago-muted);
+}
+
+.ago-tr-interactive {
+  cursor: pointer;
+}
+
+.ago-tr-interactive:hover {
+  background-color: var(--ago-elevated);
+}
+
+.ago-tr-selected {
+  background-color: var(--ago-accent-soft);
+}
+
+/* Modal */
+.ago-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background-color: rgba(6, 9, 14, 0.72);
+  backdrop-filter: blur(2px);
+}
+
+.ago-modal-dialog {
+  width: 100%;
+  max-width: 42rem;
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--ago-surface);
+  border: 1px solid var(--ago-border-strong);
+  border-radius: 0.5rem;
+  box-shadow: var(--ago-shadow);
+}
+
+.ago-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--ago-border);
+}
+
+.ago-modal-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 650;
+  color: var(--ago-ink);
+}
+
+.ago-modal-subtitle {
+  margin: 0.2rem 0 0;
+  font-size: 0.8rem;
+  color: var(--ago-muted);
+}
+
+.ago-modal-body {
+  padding: 1.1rem 1.25rem;
+  overflow-y: auto;
+}
+
+.ago-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  padding: 0.85rem 1.25rem;
+  border-top: 1px solid var(--ago-border);
+}

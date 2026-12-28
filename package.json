@@ -1,0 +1,26 @@
+{
+  "name": "ago-monorepo",
+  "version": "0.2.0",
+  "private": true,
+  "description": "AGO — Autonomous Governed Organization OS Monorepo (S01-S34)",
+  "packageManager": "pnpm@9.15.0",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "services/*"
+  ],
+  "scripts": {
+    "dev:web": "pnpm --filter @ago/web dev",
+    "build": "pnpm --filter @ago/sdk build && pnpm --filter @ago/ui build && pnpm --filter @ago/web build",
+    "build:web": "pnpm --filter @ago/web build",
+    "typecheck": "pnpm -r exec tsc --noEmit",
+    "lint": "pnpm -r lint",
+    "arch:check": "python3 check_backend_architecture.py",
+    "db:verify": "PYTHONPATH=apps/backend python3 -m ago.db.migrations --verify-checksums",
+    "db:doctor": "PYTHONPATH=apps/backend python3 -m ago.db.doctor",
+    "db:migrate": "PYTHONPATH=apps/backend python3 -m ago.db.migrations --apply"
+  }
+}

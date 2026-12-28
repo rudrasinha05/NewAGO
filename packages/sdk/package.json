@@ -1,0 +1,19 @@
+{
+  "name": "@ago/sdk",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "AGO Shared TypeScript Domain Contracts, Envelopes & Typed API Client (S04, S08, S34)",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./contracts": "./src/contracts.ts",
+    "./client": "./src/client.ts"
+  },
+  "scripts": {
+    "build": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "lint": "tsc --noEmit"
+  }
+}

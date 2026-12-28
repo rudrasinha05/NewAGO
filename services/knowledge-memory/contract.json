@@ -1,0 +1,20 @@
+{
+  "service": "knowledge-memory",
+  "version": "0.2.0",
+  "status": "modular_monolith_contract",
+  "owning_bounded_context": "memory_knowledge",
+  "sync_rest_prefix": "/api/v1/knowledge",
+  "inbound_command_topics": [
+    "memory.store_record",
+    "knowledge.propose_node"
+  ],
+  "outbound_event_topics": [
+    "memory.consolidated",
+    "knowledge.node_verified"
+  ],
+  "owns_tables": [
+    "memory_records",
+    "knowledge_nodes",
+    "knowledge_edges"
+  ]
+}

@@ -1,0 +1,52 @@
+# Environment & secrets (never commit real tokens or Founder DB credentials)
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.Python
+.venv/
+venv/
+ENV/
+*.egg-info/
+.installed.cfg
+*.egg
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Node / Next.js / TypeScript
+node_modules/
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+.turbo/
+
+# Playwright & E2E artifacts
+playwright-report/
+test-results/
+blob-report/
+playwright/.cache/
+
+# Local AGO runtime object storage & custom backups (LOC-005, A07.06)
+var/
+backups/
+*.dump
+*.pgdump
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
