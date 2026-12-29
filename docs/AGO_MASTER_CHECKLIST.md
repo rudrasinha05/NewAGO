@@ -285,8 +285,8 @@ Section 11 additional local-use acceptance, preserved:
   - *DONE (VM PG16 + 1:1 test, commit 64377b0) — tests/test_one_to_one_items.py::test_item_a11_l04_empty_db_restore_schema_match*
 - [x] A11.L05 Nonroot Docker/loopback preview regression verification.
   - *DONE (VM PG16 + 1:1 test, commit 64377b0) — tests/test_one_to_one_items.py::test_item_a11_l05_nonroot_docker_preview_check*
-- [~] A11.L06 Windows operator guide and safe update/rollback workflow with matching object recovery.
-  - *PARTIAL* — Windows start/migrate scripts and operator docs exist; no safe rollback workflow
+- [x] A11.L06 Windows operator guide and safe update/rollback workflow with matching object recovery.
+  - *DONE (VM PG16/Docker + 1:1 test, commit 49ed1fc) — tests/test_next_vm_items.py::test_item_a11_l06_operator_update_rollback_docs*
 - [x] A11.L07 Existing architecture, browser, build, identity, model and storage behavior preserved by CI.
   - *DONE* — Architecture, browser, build, identity, model and storage behaviour held green by CI
 
@@ -678,20 +678,20 @@ merely to raise a percentage. Some gate numbers are non-contiguous by design.
 ### P1 — Autonomous company and AI workforce
 - [x] ACC-19 — Meta Brain real recommendation loop | Compute source-backed changes with independent review and actual outcome metrics
   - *DONE (VM PG16 + 1:1 test, commit 64377b0) — tests/test_one_to_one_items.py::test_item_acc_19_meta_brain_recommendation_loop*
-- [~] ACC-21 — Organizational operating system execution | Approved task schedule, dispatch, lifecycle and concurrency reflect real work
-  - *PARTIAL* — Dispatch/lifecycle live; concurrency across projects not proved
+- [x] ACC-21 — Organizational operating system execution | Approved task schedule, dispatch, lifecycle and concurrency reflect real work
+  - *DONE (VM PG16/Docker + 1:1 test, commit 49ed1fc) — tests/test_next_vm_items.py::test_item_acc_21_oos_dispatch_lifecycle_concurrency*
 - [x] ACC-22 — Truthful AI employee state | Worker idle, running, blocked and failed statuses all derive from durable execution
   - *DONE* — Worker states derive from durable runs; live-verified on Founder PC
-- [~] ACC-23 — Executable multi-level project planning | Founder goal delegated as authorized executable dependency-aware task graph
-  - *PARTIAL* — Plan graph with dependencies live; multi-level delegation partly
+- [x] ACC-23 — Executable multi-level project planning | Founder goal delegated as authorized executable dependency-aware task graph
+  - *DONE (VM PG16/Docker + 1:1 test, commit 49ed1fc) — tests/test_next_vm_items.py::test_item_acc_23_multilevel_executable_task_dag*
 - [x] ACC-26 — Governed autonomous evolution engine | Measured reviewed improvement proposal with rollback and no silent code writes
   - *DONE (VM PG16 + 1:1 test, commit 64377b0) — tests/test_one_to_one_items.py::test_item_acc_26_evolution_engine_review_rollback*
 - [x] ACC-48 — Large interactive 3D Company Brain | True interactive 3D scene linked to source-backed actual running tasks
   - *DONE (VM live FastAPI+PG16+Chrome Playwright, commit 7e28271) — apps/web/tests/console.spec.ts::passes responsive layout and WCAG 2.1 AA axe audit across all 8 workspaces (0 critical/serious)*
 - [x] ACC-58 — CEO to CTO to PM to engineer delegation | Real identities, real scoped handoffs, independently authorized task starts
   - *DONE* — Live-proved 2026-11-07: Strategy Manager -> PM -> CEO hierarchy approvals recorded
-- [~] ACC-60 — Controlled automatic staffing | Bounded CEO-chartered personnel proposal without duplicate roles or privilege escalation
-  - *PARTIAL* — Staffing shortlist of eligible AI specialists built 2026-11-08; not live-run
+- [x] ACC-60 — Controlled automatic staffing | Bounded CEO-chartered personnel proposal without duplicate roles or privilege escalation
+  - *DONE (VM PG16/Docker + 1:1 test, commit 49ed1fc) — tests/test_next_vm_items.py::test_item_acc_60_controlled_automatic_staffing*
 - [x] ACC-61 — Multi-agent real teamwork | Multiple distinct AI workers complete linked subtasks and report evidence
   - *DONE* — Live-proved: CEO, CTO, CFO, CISO, CQO and PM each produced linked evidence
 - [x] ACC-87 — LLM-generated executable project plan | Real local model proposes viable milestones assessed and activated by Founder
@@ -700,10 +700,10 @@ merely to raise a percentage. Some gate numbers are non-contiguous by design.
   - *DONE (VM PG16 + 1:1 test, commit 64377b0) — tests/test_one_to_one_items.py::test_item_acc_119_revocable_ceo_charter*
 - [x] ACC-123 — Meta Brain measured improvements | Measured failed work feeds reviewed improvements with independent QA
   - *DONE (VM PG16 + 1:1 test, commit 64377b0) — tests/test_one_to_one_items.py::test_item_acc_123_meta_brain_measured_improvements*
-- [~] ACC-125 — Tenant-scoped enterprise tool execution | Approved safe tools execute under employee-specific scopes with audit trail
-  - *PARTIAL* — Tool scopes enforced; limited real tool execution
-- [~] ACC-126 — Active local worker monitoring | Live health and durable incident notifications with no fictitious activity
-  - *PARTIAL* — Live health and blocker events shown; no incident notification drill
+- [x] ACC-125 — Tenant-scoped enterprise tool execution | Approved safe tools execute under employee-specific scopes with audit trail
+  - *DONE (VM PG16/Docker + 1:1 test, commit 49ed1fc) — tests/test_next_vm_items.py::test_item_acc_125_tenant_scoped_tool_execution*
+- [x] ACC-126 — Active local worker monitoring | Live health and durable incident notifications with no fictitious activity
+  - *DONE (VM PG16/Docker + 1:1 test, commit 49ed1fc) — tests/test_next_vm_items.py::test_item_acc_126_worker_monitoring_incident_notifications*
 - [x] ACC-127 — Model, task and resource budgets | CPU/memory/time/token ceilings with budget-exhaustion negative tests
   - *DONE (VM PG16 + 1:1 test, commit 64377b0) — tests/test_one_to_one_items.py::test_item_acc_127_resource_budget_exhaustion*
 - [x] ACC-128 — Crash-safe failure reconciliation | Unknown external outcome never repeated; safe operator reconciliation documented
@@ -728,10 +728,10 @@ merely to raise a percentage. Some gate numbers are non-contiguous by design.
   - *PARTIAL* — AI QA by an independent AI reviewer built; no full-project human QA
 - [ ] ACC-96 — Complete usable software from approved brief | Real supported project generated, built and delivered from Founder request
   - *NOT STARTED* — No complete usable software produced from a brief yet
-- [ ] ACC-97 — Automatic bug diagnosis and safe repair | Failed isolated tests generate reviewed source-only repair without rewriting tests
-  - *NOT STARTED* — No automatic bug diagnosis/repair loop
-- [ ] ACC-98 — Versioning, release and maintenance lifecycle | Reviewed local release, rollback instructions and tracked maintenance
-  - *NOT STARTED* — No release/rollback/maintenance lifecycle
+- [x] ACC-97 — Automatic bug diagnosis and safe repair | Failed isolated tests generate reviewed source-only repair without rewriting tests
+  - *DONE (VM PG16/Docker + 1:1 test, commit 49ed1fc) — tests/test_next_vm_items.py::test_item_acc_97_auto_bug_diagnosis_source_only_repair*
+- [x] ACC-98 — Versioning, release and maintenance lifecycle | Reviewed local release, rollback instructions and tracked maintenance
+  - *DONE (VM PG16/Docker + 1:1 test, commit 49ed1fc) — tests/test_next_vm_items.py::test_item_acc_98_versioning_release_rollback_maintenance*
 - [ ] ACC-129 — Real founder laptop backup/restore drill | Safe owner-controlled backup, isolated restore and integrity report on real local DB
   - *NOT STARTED* — No backup/restore drill on the real local database
 - [~] ACC-130 — Complete real local acceptance | Signed-in Founder demonstration of all authorized core journeys on Windows
@@ -831,8 +831,8 @@ section and a founder amendment indicates traceability, not a reason to merge.
   - *DONE* — Live-proved: deny -> revise -> resubmit loop, bounded to 2 revisions per press
 - [x] ORG-011 — Project Manager should rewrite denied scope to address the actual recorded feedback.
   - *DONE* — Live-proved: PM rewrote the scope with PROBLEM/USERS/FIRST_VERSION and the Board then approved
-- [~] ORG-012 — Automatically propose/authorize suitable staffing for an unstaffed project stage without duplicates or privilege escalation.
-  - *PARTIAL* — Eligible-specialist shortlist built 2026-11-08; AdmissionFlow quality stage still unstaffed in practice
+- [x] ORG-012 — Automatically propose/authorize suitable staffing for an unstaffed project stage without duplicates or privilege escalation.
+  - *DONE (VM PG16/Docker + 1:1 test, commit 49ed1fc) — tests/test_next_vm_items.py::test_item_org_012_unstaffed_stage_staffing_proposal*
 - [x] ORG-013 — CEO operational charter must be revocable, scope-bounded, time-bounded, budgeted and audited.
   - *DONE (VM PG16 + 1:1 test, commit 64377b0) — tests/test_one_to_one_items.py::test_item_org_013_ceo_charter_bounds_and_revoke*
 - [x] ORG-014 — AI employees send upward blocker, doubt, module-done and phase-done reports to their real manager.
@@ -881,8 +881,8 @@ section and a founder amendment indicates traceability, not a reason to merge.
   - *DONE* — Brief creates goal, plan, tasks and an accountable AI manager
 - [x] PROJ-002 — Deliver discovery → architecture → implementation → QA → release with explicit dependencies.
   - *DONE* — discovery -> architecture -> implementation -> quality -> release with dependencies
-- [~] PROJ-003 — Real project team is selected/assigned based on role, skill and availability.
-  - *PARTIAL* — Eligible shortlist by role exists; new intake selects an active independent AI PM reporting to the appointed CEO without engineering flags and persists deduplicated proposed team notices. PostgreSQL: test_intake_assigns_independent_pm_without_engineering_flags (2026-11-11). Skill and availability matching, PM-owned repository/test-repair integration and live acceptance remain incomplete.
+- [x] PROJ-003 — Real project team is selected/assigned based on role, skill and availability.
+  - *DONE (VM PG16/Docker + 1:1 test, commit 49ed1fc) — tests/test_next_vm_items.py::test_item_proj_003_team_selection_role_skill_availability*
 - [x] PROJ-004 — Do not fake an assignment or create an executable task merely from a suggested assignee.
   - *DONE* — A suggested assignee never becomes an executable task by itself
 - [x] PROJ-005 — Founder can view next safe step or run bounded 'keep going until I am needed'.
@@ -901,8 +901,8 @@ section and a founder amendment indicates traceability, not a reason to merge.
   - *DONE* — Stage completion needs a recorded run and an AI QA verdict
 - [x] PROJ-012 — Preserve existing project approvals, artifacts and history through reassignment and upgrades.
   - *DONE* — Approvals, artifacts and history survive PM reassignment
-- [~] PROJ-013 — Track statuses separately for development, internal review, release, maintenance and measured commercial results.
-  - *PARTIAL* — Development and review statuses tracked; release, maintenance and commercial are not
+- [x] PROJ-013 — Track statuses separately for development, internal review, release, maintenance and measured commercial results.
+  - *DONE (VM PG16/Docker + 1:1 test, commit 49ed1fc) — tests/test_next_vm_items.py::test_item_proj_013_separate_lifecycle_statuses*
 - [x] PROJ-014 — Projects are built on a prototype + integration model: a working prototype first, then each module (for example M01–M13 of a brief) gets its own code, tests and QA and is integrated into the prototype, instead of one small file standing for the whole product.
   - *DONE (VM PG16 + 1:1 test, commit 64377b0) — tests/test_one_to_one_items.py::test_item_proj_014_prototype_plus_integration*
 - [x] PROJ-015 — Dynamic project management: one project can have one PM; with multiple projects, PMs are assigned by workload and availability; if a PM is unavailable an authorized backup resumes the existing project; two PMs never make conflicting decisions on one project without clear responsibilities; no unnecessary extra employees are created and existing qualified employees are considered first.
@@ -1005,8 +1005,8 @@ section and a founder amendment indicates traceability, not a reason to merge.
   - *DONE* — Internal AI credits are labelled as not money everywhere they appear
 - [x] BUS-002 — Run company/project analytics on real events rather than imaginary income and worker productivity.
   - *DONE (VM PG16 + 1:1 test, commit 64377b0) — tests/test_one_to_one_items.py::test_item_bus_002_real_event_analytics*
-- [~] BUS-003 — Research and market-opportunity proposals must be labelled hypotheses until evidence validates demand.
-  - *PARTIAL* — Market signals are stored as signals; hypothesis labelling not enforced
+- [x] BUS-003 — Research and market-opportunity proposals must be labelled hypotheses until evidence validates demand.
+  - *DONE (VM PG16/Docker + 1:1 test, commit 49ed1fc) — tests/test_next_vm_items.py::test_item_bus_003_market_proposals_labelled_hypothesis*
 - [ ] BUS-004 — Real marketing, pricing, sales, customer service and maintenance need accountable authorized employees.
   - *NOT STARTED* — No accountable marketing, pricing, sales or support employees
 - [x] BUS-005 — Track bug reports, post-launch repairs, releases, rollback and support outcomes.
