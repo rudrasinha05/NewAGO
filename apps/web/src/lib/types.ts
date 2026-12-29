@@ -268,9 +268,28 @@ export interface BrainSkill {
   sourceAttribution: string;
   license: string;
   status: 'active' | 'retired';
-  timesInjected: number;
-  qaPassCount: number;
-  qaFailCount: number;
+}
+
+export interface SkillsSummary {
+  totalSkills: number;
+  builtinSkillCount: number;
+  domainCount: number;
+  domains: Record<string, number>;
+}
+
+export interface PersistedTask {
+  taskId: string;
+  projectId: string;
+  projectTitle: string;
+  title: string;
+  status: string;
+  assignedNodeId?: string | null;
+  stage?: string;
+  moduleCode?: string;
+  modelUsed?: string;
+  startedAt?: string;
+  updatedAt?: string;
+  involvedChainNodeIds?: string[];
 }
 
 export interface SkillGapDraft {
@@ -445,18 +464,21 @@ export interface AdvanceRunnerLogEntry {
 }
 
 export interface AgoSnapshotState {
-  connectionMode: 'connected_backend' | 'offline_verified_snapshot';
+  backendOnline: boolean;
+  connectionMode: 'connected_backend' | 'offline';
   lastSyncedAt: string;
   nodes: OrgNode[];
   projects: AgoProject[];
+  persistedTasks: PersistedTask[];
   boardProposals: BoardProposalRecord[];
-  ceoCharter: CeoOperationalCharter;
+  ceoCharter: CeoOperationalCharter | null;
   constitution: ConstitutionRule[];
   dnaProfile: DnaProfileItem[];
   org016Proposals: Org016AlignmentRow[];
   workforceDecisions: WorkforceAssignmentDecision[];
-  founderAssistant: FounderAssistantConfig;
+  founderAssistant: FounderAssistantConfig | null;
   skills: BrainSkill[];
+  skillsSummary: SkillsSummary | null;
   skillGaps: SkillGapDraft[];
   memories: MemoryRecord[];
   knowledgeNodes: KnowledgeGraphNode[];

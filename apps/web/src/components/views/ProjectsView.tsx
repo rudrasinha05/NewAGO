@@ -63,55 +63,61 @@ export function ProjectsView() {
           subtitle="Truthful GitHub, CI, PR, release & income verification badges (GIT-007)."
           className="lg:col-span-2"
         >
-          <DataTable
-            caption="Governed AGO projects portfolio"
-            getRowKey={(p) => p.id}
-            rows={state.projects}
-            selectedRowKey={selectedProject?.id}
-            onRowSelect={(p) => setSelectedProjectId(p.id)}
-            columns={[
-              {
-                key: 'title',
-                header: 'Project',
-                render: (p) => (
-                  <div>
-                    <span className="font-semibold">{p.title}</span>
-                    <div className="ago-mono text-[11px]" style={{ color: 'var(--ago-subtle)' }}>
-                      {p.queueCode} · Stage: {p.lifecycleStage}
+          {state.projects.length === 0 ? (
+            <p className="text-xs py-4" style={{ color: 'var(--ago-subtle)' }}>
+              No projects yet
+            </p>
+          ) : (
+            <DataTable
+              caption="Governed AGO projects portfolio"
+              getRowKey={(p) => p.id}
+              rows={state.projects}
+              selectedRowKey={selectedProject?.id}
+              onRowSelect={(p) => setSelectedProjectId(p.id)}
+              columns={[
+                {
+                  key: 'title',
+                  header: 'Project',
+                  render: (p) => (
+                    <div>
+                      <span className="font-semibold">{p.title}</span>
+                      <div className="ago-mono text-[11px]" style={{ color: 'var(--ago-subtle)' }}>
+                        {p.queueCode} · Stage: {p.lifecycleStage}
+                      </div>
                     </div>
-                  </div>
-                ),
-              },
-              {
-                key: 'pm',
-                header: 'PM / Backup',
-                render: (p) => (
-                  <span className="text-xs">
-                    {p.accountablePmName}{' '}
-                    <span style={{ color: 'var(--ago-subtle)' }}>
-                      (bk: {p.backupPmName})
+                  ),
+                },
+                {
+                  key: 'pm',
+                  header: 'PM / Backup',
+                  render: (p) => (
+                    <span className="text-xs">
+                      {p.accountablePmName}{' '}
+                      <span style={{ color: 'var(--ago-subtle)' }}>
+                        (bk: {p.backupPmName})
+                      </span>
                     </span>
-                  </span>
-                ),
-              },
-              {
-                key: 'github',
-                header: 'GitHub CI',
-                render: (p) => <VerificationBadge status={p.githubCiChecksStatus} />,
-              },
-              {
-                key: 'release',
-                header: 'Release',
-                render: (p) => <VerificationBadge status={p.releaseLifecycleStatus} />,
-              },
-              {
-                key: 'credits',
-                header: 'Compute',
-                align: 'right',
-                render: (p) => <VirtualCreditTag credits={p.virtualCreditsSpent} compact />,
-              },
-            ]}
-          />
+                  ),
+                },
+                {
+                  key: 'github',
+                  header: 'GitHub CI',
+                  render: (p) => <VerificationBadge status={p.githubCiChecksStatus} />,
+                },
+                {
+                  key: 'release',
+                  header: 'Release',
+                  render: (p) => <VerificationBadge status={p.releaseLifecycleStatus} />,
+                },
+                {
+                  key: 'credits',
+                  header: 'Compute',
+                  align: 'right',
+                  render: (p) => <VirtualCreditTag credits={p.virtualCreditsSpent} compact />,
+                },
+              ]}
+            />
+          )}
         </SurfacePanel>
 
         <SurfacePanel

@@ -14,8 +14,8 @@ export function WorkforceView() {
   } = useAgoStore();
 
   const [selectedProposalIds, setSelectedProposalIds] = useState<string[]>([]);
-  const [assistantName, setAssistantName] = useState(state.founderAssistant.customName);
-  const [assistantModel, setAssistantModel] = useState(state.founderAssistant.selectedModel);
+  const [assistantName, setAssistantName] = useState(state.founderAssistant?.customName ?? '');
+  const [assistantModel, setAssistantModel] = useState(state.founderAssistant?.selectedModel ?? '');
 
   const employees = state.nodes.filter(
     (n) => n.tier === 'employee' || n.tier === 'manager'

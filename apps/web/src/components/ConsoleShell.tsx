@@ -116,7 +116,7 @@ export function ConsoleShell() {
     setPrincipalView,
     actionBanner,
     refreshTelemetry,
-    resetVerifiedBaseline,
+    clearLocalDrafts,
   } = useAgoStore();
 
   const [activeWorkspace, setActiveWorkspace] = useState<WorkspaceId>('control-center');
@@ -218,19 +218,16 @@ export function ConsoleShell() {
           <div>
             Mode:{' '}
             <Badge
-              tone={
-                state.connectionMode === 'connected_backend'
-                  ? 'success'
-                  : 'warning'
-              }
+              tone={state.backendOnline ? 'success' : 'danger'}
             >
-              {state.connectionMode === 'connected_backend'
-                ? 'Live Backend'
-                : 'Verified Snapshot'}
+              {state.backendOnline ? 'Live Backend' : 'Backend offline'}
             </Badge>
           </div>
           <div className="ago-mono">
-            Synced: {new Date(state.lastSyncedAt).toLocaleTimeString()}
+            Synced:{' '}
+            {state.lastSyncedAt
+              ? new Date(state.lastSyncedAt).toLocaleTimeString()
+              : 'Never'}
           </div>
         </div>
       </aside>
@@ -366,12 +363,27 @@ export function ConsoleShell() {
               size="sm"
               variant="ghost"
               leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
-              onClick={resetVerifiedBaseline}
+              onClick={clearLocalDrafts}
             >
-              Reset
+              Clear Drafts
             </Button>
           </div>
         </header>
+
+        {!state.backendOnline && (
+          <div
+            role="alert"
+            data-testid="backend-offline-banner"
+            className="mx-4 mt-3 rounded-md border px-3 py-2 text-xs font-medium"
+            style={{
+              borderColor: 'var(--ago-running)',
+              backgroundColor: 'var(--ago-running-soft)',
+              color: 'var(--ago-ink)',
+            }}
+          >
+            Backend offline — unable to reach live FastAPI server. Showing empty state (no fake fallback data).
+          </div>
+        )}
 
         {actionBanner && (
           <div

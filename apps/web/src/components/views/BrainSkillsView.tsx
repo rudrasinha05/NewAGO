@@ -100,12 +100,6 @@ export function BrainSkillsView() {
             },
             { key: 'domain', header: 'Domain', render: (s) => <Badge tone="info">{s.domain}</Badge> },
             {
-              key: 'stats',
-              header: 'Injected / QA',
-              mono: true,
-              render: (s) => `${s.timesInjected} (${s.qaPassCount}P/${s.qaFailCount}F)`,
-            },
-            {
               key: 'status',
               header: 'Lifecycle',
               render: (s) => (

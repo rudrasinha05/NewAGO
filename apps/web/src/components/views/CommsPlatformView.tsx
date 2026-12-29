@@ -8,7 +8,7 @@ import { useAgoStore } from '@/lib/ago-store';
 export function CommsPlatformView() {
   const { state, drafts, updateDraft, postGroundedChatMessage } = useAgoStore();
   const [projectRef, setProjectRef] = useState(
-    state.projects[0]?.title ?? 'AdmissionFlow'
+    state.projects[0]?.title ?? ''
   );
   const [receiptRef, setReceiptRef] = useState('rcpt-founder-note');
 

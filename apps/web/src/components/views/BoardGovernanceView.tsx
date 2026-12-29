@@ -23,64 +23,74 @@ export function BoardGovernanceView() {
         id="panel-ceo-charter"
         title="CEO Operational Charter (ORG-013 / ACC-119)"
         subtitle="Human-revocable delegation boundary governing autonomous execution."
-        activePersistedRun={state.ceoCharter.status === 'revoked'}
+        activePersistedRun={state.ceoCharter?.status === 'revoked'}
         actions={
-          <Button
-            size="sm"
-            variant={state.ceoCharter.status === 'active' ? 'danger' : 'primary'}
-            leftIcon={
-              state.ceoCharter.status === 'active' ? (
-                <ShieldAlert className="h-3.5 w-3.5" />
-              ) : (
-                <ShieldCheck className="h-3.5 w-3.5" />
-              )
-            }
-            onClick={() => void toggleCeoCharter(charterReason)}
-          >
-            {state.ceoCharter.status === 'active'
-              ? 'Revoke CEO Charter'
-              : 'Reinstate CEO Charter'}
-          </Button>
+          state.ceoCharter ? (
+            <Button
+              size="sm"
+              variant={state.ceoCharter.status === 'active' ? 'danger' : 'primary'}
+              leftIcon={
+                state.ceoCharter.status === 'active' ? (
+                  <ShieldAlert className="h-3.5 w-3.5" />
+                ) : (
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                )
+              }
+              onClick={() => void toggleCeoCharter(charterReason)}
+            >
+              {state.ceoCharter.status === 'active'
+                ? 'Revoke CEO Charter'
+                : 'Reinstate CEO Charter'}
+            </Button>
+          ) : undefined
         }
       >
-        <div className="grid gap-3 sm:grid-cols-3">
-          <div className="rounded-md border p-3 text-xs" style={{ borderColor: 'var(--ago-border)', backgroundColor: 'var(--ago-elevated)' }}>
-            <div style={{ color: 'var(--ago-muted)' }}>Charter Status</div>
-            <div className="mt-1">
-              <Badge tone={state.ceoCharter.status === 'active' ? 'success' : 'danger'}>
-                {state.ceoCharter.status.toUpperCase()}
-              </Badge>
-            </div>
-            <div className="mt-1 ago-mono text-[11px]" style={{ color: 'var(--ago-subtle)' }}>
-              {state.ceoCharter.charterId} · Holder: {state.ceoCharter.holderName}
-            </div>
-          </div>
-          <div className="rounded-md border p-3 text-xs" style={{ borderColor: 'var(--ago-border)', backgroundColor: 'var(--ago-elevated)' }}>
-            <div style={{ color: 'var(--ago-muted)' }}>Delegated Virtual Credit Limit</div>
-            <div className="mt-1">
-              <VirtualCreditTag credits={state.ceoCharter.virtualCreditsUsed} compact />
-            </div>
-            <div className="mt-1 text-[11px]" style={{ color: 'var(--ago-subtle)' }}>
-              Ceiling: {state.ceoCharter.virtualCreditCeiling.toLocaleString()} VC (not money)
-            </div>
-          </div>
-          <div className="rounded-md border p-3 text-xs" style={{ borderColor: 'var(--ago-border)', backgroundColor: 'var(--ago-elevated)' }}>
-            <label htmlFor="charter-reason" className="ago-label">
-              Revocation / Audit Note
-            </label>
-            <input
-              id="charter-reason"
-              className="ago-input"
-              value={charterReason}
-              onChange={(e) => setCharterReason(e.target.value)}
-              placeholder="Optional reason for charter toggle"
-            />
-          </div>
-        </div>
-        {state.ceoCharter.revokedReason && (
-          <p className="mt-3 rounded border px-3 py-2 text-xs" style={{ borderColor: 'var(--ago-running)', backgroundColor: 'var(--ago-running-soft)' }}>
-            Revoked Reason: {state.ceoCharter.revokedReason}
+        {!state.ceoCharter ? (
+          <p className="text-xs py-2" style={{ color: 'var(--ago-subtle)' }}>
+            No CEO Operational Charter issued yet.
           </p>
+        ) : (
+          <>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="rounded-md border p-3 text-xs" style={{ borderColor: 'var(--ago-border)', backgroundColor: 'var(--ago-elevated)' }}>
+                <div style={{ color: 'var(--ago-muted)' }}>Charter Status</div>
+                <div className="mt-1">
+                  <Badge tone={state.ceoCharter.status === 'active' ? 'success' : 'danger'}>
+                    {state.ceoCharter.status.toUpperCase()}
+                  </Badge>
+                </div>
+                <div className="mt-1 ago-mono text-[11px]" style={{ color: 'var(--ago-subtle)' }}>
+                  {state.ceoCharter.charterId} · Holder: {state.ceoCharter.holderName}
+                </div>
+              </div>
+              <div className="rounded-md border p-3 text-xs" style={{ borderColor: 'var(--ago-border)', backgroundColor: 'var(--ago-elevated)' }}>
+                <div style={{ color: 'var(--ago-muted)' }}>Delegated Virtual Credit Limit</div>
+                <div className="mt-1">
+                  <VirtualCreditTag credits={state.ceoCharter.virtualCreditsUsed} compact />
+                </div>
+                <div className="mt-1 text-[11px]" style={{ color: 'var(--ago-subtle)' }}>
+                  Ceiling: {state.ceoCharter.virtualCreditCeiling.toLocaleString()} VC (not money)
+                </div>
+              </div>
+              <div className="rounded-md border p-3 text-xs" style={{ borderColor: 'var(--ago-border)', backgroundColor: 'var(--ago-elevated)' }}>
+                <label htmlFor="charter-reason" className="ago-label">
+                  Revocation / Audit Note
+                </label>
+                <input
+                  id="charter-reason"
+                  className="ago-input"
+                  value={charterReason}
+                  onChange={(e) => setCharterReason(e.target.value)}
+                  placeholder="Optional reason for charter toggle"
+                />
+              </div>
+            </div>
+            {state.ceoCharter.revokedReason && (
+              <p className="mt-3 rounded border px-3 py-2 text-xs" style={{ borderColor: 'var(--ago-running)', backgroundColor: 'var(--ago-running-soft)' }}>
+                Revoked Reason: {state.ceoCharter.revokedReason}
+              </p>
+            )}
+          </>
         )}
       </SurfacePanel>
 

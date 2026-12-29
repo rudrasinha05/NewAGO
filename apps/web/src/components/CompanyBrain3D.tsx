@@ -215,7 +215,7 @@ export function CompanyBrain3D() {
 
   const [renderMode, setRenderMode] = useState<'3d' | '2d'>('3d');
   const [webglFallbackReason, setWebglFallbackReason] = useState<string | null>(null);
-  const [selectedNodeId, setSelectedNodeId] = useState<string>('node-emp-forge');
+  const [selectedNodeId, setSelectedNodeId] = useState<string>('');
   const [orbit, setOrbit] = useState({ yaw: 0.2, pitch: 0.14, zoom: 1.0 });
 
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -232,8 +232,8 @@ export function CompanyBrain3D() {
   const nodeMap = useMemo(() => new Map(positioned.map((p) => [p.node.id, p])), [positioned]);
 
   const activeRunningCount = useMemo(
-    () => state.nodes.filter((n) => n.persistedRun?.status === 'running').length,
-    [state.nodes]
+    () => state.persistedTasks.filter((t) => t.status === 'running').length,
+    [state.persistedTasks]
   );
 
   const activeRedLinksCount = useMemo(
@@ -590,66 +590,87 @@ export function CompanyBrain3D() {
         </p>
       )}
 
-      <div
-        className="relative overflow-hidden rounded-lg border"
-        style={{
-          borderColor: activeRunningCount > 0 ? 'var(--ago-running)' : 'var(--ago-border)',
-          backgroundColor: isDark ? '#0b0e14' : '#eef2f6',
-        }}
-        onPointerDown={(e) => {
-          dragRef.current = { active: true, x: e.clientX, y: e.clientY, moved: false };
-        }}
-        onPointerMove={(e) => {
-          if (!dragRef.current.active) return;
-          const dx = e.clientX - dragRef.current.x;
-          const dy = e.clientY - dragRef.current.y;
-          if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragRef.current.moved = true;
-          dragRef.current.x = e.clientX;
-          dragRef.current.y = e.clientY;
-          setOrbit((prev) => ({
-            ...prev,
-            yaw: prev.yaw - dx * 0.008,
-            pitch: Math.max(-0.55, Math.min(0.65, prev.pitch + dy * 0.006)),
-          }));
-        }}
-        onPointerUp={() => {
-          dragRef.current.active = false;
-        }}
-        onPointerLeave={() => {
-          dragRef.current.active = false;
-        }}
-        onWheel={(e) => {
-          e.preventDefault();
-          setOrbit((prev) => ({
-            ...prev,
-            zoom: Math.max(0.65, Math.min(1.65, prev.zoom - e.deltaY * 0.001)),
-          }));
-        }}
-      >
-        {renderMode === '3d' ? (
-          <div ref={containerRef} className="h-[460px] w-full cursor-grab active:cursor-grabbing" />
-        ) : (
-          <canvas
-            ref={canvas2dRef}
-            width={1020}
-            height={460}
-            onClick={handle2DClick}
-            className="h-[460px] w-full cursor-pointer object-contain"
-            aria-label="Interactive 2D Company Brain hierarchy fallback canvas"
-          />
-        )}
-
+      {state.nodes.length === 0 ? (
         <div
-          className="pointer-events-none absolute bottom-3 left-3 rounded border px-2.5 py-1 text-[11px]"
+          data-testid="brain-empty-state"
+          className="flex h-[240px] flex-col items-center justify-center rounded-lg border p-6 text-center text-xs"
           style={{
             borderColor: 'var(--ago-border)',
-            backgroundColor: isDark ? 'rgba(21,25,33,0.88)' : 'rgba(255,255,255,0.9)',
+            backgroundColor: isDark ? '#0b0e14' : '#eef2f6',
             color: 'var(--ago-muted)',
           }}
         >
-          Drag to orbit · Scroll to zoom · Click any node to open durable event popup
+          <p className="font-semibold" style={{ color: 'var(--ago-ink)' }}>
+            No hierarchy nodes yet
+          </p>
+          <p className="mt-1">
+            {state.backendOnline
+              ? 'Bootstrap organization hierarchy or add employees to render the 3D Company Brain.'
+              : 'Backend offline — connect the live FastAPI server to load organization nodes.'}
+          </p>
         </div>
-      </div>
+      ) : (
+        <div
+          className="relative overflow-hidden rounded-lg border"
+          style={{
+            borderColor: activeRunningCount > 0 ? 'var(--ago-running)' : 'var(--ago-border)',
+            backgroundColor: isDark ? '#0b0e14' : '#eef2f6',
+          }}
+          onPointerDown={(e) => {
+            dragRef.current = { active: true, x: e.clientX, y: e.clientY, moved: false };
+          }}
+          onPointerMove={(e) => {
+            if (!dragRef.current.active) return;
+            const dx = e.clientX - dragRef.current.x;
+            const dy = e.clientY - dragRef.current.y;
+            if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragRef.current.moved = true;
+            dragRef.current.x = e.clientX;
+            dragRef.current.y = e.clientY;
+            setOrbit((prev) => ({
+              ...prev,
+              yaw: prev.yaw - dx * 0.008,
+              pitch: Math.max(-0.55, Math.min(0.65, prev.pitch + dy * 0.006)),
+            }));
+          }}
+          onPointerUp={() => {
+            dragRef.current.active = false;
+          }}
+          onPointerLeave={() => {
+            dragRef.current.active = false;
+          }}
+          onWheel={(e) => {
+            e.preventDefault();
+            setOrbit((prev) => ({
+              ...prev,
+              zoom: Math.max(0.65, Math.min(1.65, prev.zoom - e.deltaY * 0.001)),
+            }));
+          }}
+        >
+          {renderMode === '3d' ? (
+            <div ref={containerRef} className="h-[460px] w-full cursor-grab active:cursor-grabbing" />
+          ) : (
+            <canvas
+              ref={canvas2dRef}
+              width={1020}
+              height={460}
+              onClick={handle2DClick}
+              className="h-[460px] w-full cursor-pointer object-contain"
+              aria-label="Interactive 2D Company Brain hierarchy fallback canvas"
+            />
+          )}
+
+          <div
+            className="pointer-events-none absolute bottom-3 left-3 rounded border px-2.5 py-1 text-[11px]"
+            style={{
+              borderColor: 'var(--ago-border)',
+              backgroundColor: isDark ? 'rgba(21,25,33,0.88)' : 'rgba(255,255,255,0.9)',
+              color: 'var(--ago-muted)',
+            }}
+          >
+            Drag to orbit · Scroll to zoom · Click any node to open durable event popup
+          </div>
+        </div>
+      )}
 
       {selectedNode && (
         <div
