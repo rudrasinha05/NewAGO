@@ -45,7 +45,7 @@ PG_USER = "ago_test"
 PG_PASSWORD = "ago_test_disposable_pw"
 SOURCE_DB = "ago_source"
 RESTORE_DB = "ago_restore_target"
-EXPECTED_BASE_TABLE_COUNT = 34
+EXPECTED_BASE_TABLE_COUNT = 35
 
 
 def _file_sha256(path: Path) -> str:
@@ -285,7 +285,7 @@ def live_postgres(tmp_path_factory: pytest.TempPathFactory) -> Iterator[dict[str
 
         # Apply migrations 001..012 via psql -v ON_ERROR_STOP=1
         records = discover_migrations(MIGRATIONS_DIR)
-        assert len(records) == 12
+        assert len(records) == 13
         for rec in records:
             res = _psql_exec(container_name, SOURCE_DB, rec.sql_content)
             assert res.returncode == 0, f"Migration {rec.filename} failed:\n{res.stderr}"
@@ -317,10 +317,10 @@ def test_migration_checksums_match_manifest() -> None:
     """All 12 migrations (001..012) must match checksums.json (LF-normalized SHA-256)."""
     manifest = json.loads(CHECKSUMS_FILE.read_text(encoding="utf-8"))
     expected: dict[str, str] = manifest["migrations"]
-    assert len(expected) == 12
+    assert len(expected) == 13
 
     records = discover_migrations(MIGRATIONS_DIR)
-    assert [r.version for r in records] == [f"{i:03d}" for i in range(1, 13)]
+    assert [r.version for r in records] == [f"{i:03d}" for i in range(1, 14)]
 
     for rec in records:
         assert rec.filename in expected, f"Missing {rec.filename} in checksums.json"
@@ -331,7 +331,7 @@ def test_migration_checksums_match_manifest() -> None:
 
     report = verify_migration_checksums()
     assert report.checksums_valid is True, f"verify_migration_checksums errors: {report.errors}"
-    assert len(report.ordered_versions) == 12
+    assert len(report.ordered_versions) == 13
 
 
 def test_live_postgres_migrations_apply_and_create_34_tables(live_postgres: dict[str, object]) -> None:
@@ -521,7 +521,7 @@ def test_doctor_live_health_server_and_db_checks(live_postgres: dict[str, object
         assert payload_live["database_probe"]["connected"] is True
         assert payload_live["database_probe"]["readonly_verified"] is True
         assert payload_live["migrations"]["checksums_valid"] is True
-        assert len(payload_live["migrations"]["pending_versions"]) == 12
+        assert len(payload_live["migrations"]["pending_versions"]) == 13
 
         # 2. Bounded unreachable DB check -> EXIT_DB_UNREACHABLE=20
         dead_port = _find_free_loopback_port()

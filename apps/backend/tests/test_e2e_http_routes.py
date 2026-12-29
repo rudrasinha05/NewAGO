@@ -722,21 +722,22 @@ def test_router_core_11_calendar() -> None:
 
 def test_router_core_12_knowledge_graph() -> None:
     tenant = _uid("kg")
-    e1 = client.post("/knowledge-graph/entities", json={"tenant_id": tenant, "entity_id": "n1", "label": "Founder"})
-    e2 = client.post("/knowledge-graph/entities", json={"tenant_id": tenant, "entity_id": "n2", "label": "CEO"})
+    n1, n2 = f"n1-{tenant}", f"n2-{tenant}"
+    e1 = client.post("/knowledge-graph/entities", json={"tenant_id": tenant, "entity_id": n1, "label": "Founder"})
+    e2 = client.post("/knowledge-graph/entities", json={"tenant_id": tenant, "entity_id": n2, "label": "CEO"})
     assert e1.status_code == 200
     assert e2.status_code == 200
     assert client.get(f"/knowledge-graph/entities?tenant_id={tenant}").status_code == 200
-    assert client.get(f"/knowledge-graph/entities/n1?tenant_id={tenant}").status_code == 200
-    assert client.get(f"/knowledge-graph/entities/n1/versions?tenant_id={tenant}").status_code == 200
+    assert client.get(f"/knowledge-graph/entities/{n1}?tenant_id={tenant}").status_code == 200
+    assert client.get(f"/knowledge-graph/entities/{n1}/versions?tenant_id={tenant}").status_code == 200
 
     edge = client.post(
         "/knowledge-graph/edges",
-        json={"tenant_id": tenant, "source_id": "n1", "target_id": "n2", "edge_type": "depends_on"},
+        json={"tenant_id": tenant, "source_id": n1, "target_id": n2, "edge_type": "depends_on"},
     )
     assert edge.status_code == 200
 
-    path = client.get(f"/knowledge-graph/path?start_id=n1&end_id=n2&tenant_id={tenant}")
+    path = client.get(f"/knowledge-graph/path?start_id={n1}&end_id={n2}&tenant_id={tenant}")
     assert path.status_code == 200
     assert path.json()["found"] is True
 

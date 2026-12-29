@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 
 from ago.db import pg_store
 from ago.main import create_app
-from ago.modules.analytics import AnalyticsMetric, AnalyticsRepository, KPIDomain, ScheduledReportDefinition
+from ago.modules.analytics import AnalyticsMetric, AnalyticsRepository, ScheduledReportDefinition
 from ago.modules.api_platform import APIEndpointRegistration, APIPlatformRepository
 from ago.modules.auth_rbac import AuthRbacService, Role
 from ago.modules.brain import BrainService

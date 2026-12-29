@@ -34,7 +34,7 @@ def test_migrations_checksums_and_core_tables() -> None:
     """Verify all SQL migrations checksums are valid and 34+ required core tables are covered."""
     report = verify_migration_checksums()
     assert report.checksums_valid is True, f"Migration checksum verification failed: {report.errors}"
-    assert len(report.ordered_versions) == 12, f"Expected 12 ordered migrations, found {len(report.ordered_versions)}"
+    assert len(report.ordered_versions) == 13, f"Expected 13 ordered migrations, found {len(report.ordered_versions)}"
     assert len(report.covered_tables) >= 34, f"Expected at least 34 covered tables, found {len(report.covered_tables)}"
     for tbl in REQUIRED_CORE_TABLES:
         assert tbl in report.covered_tables, f"Required core table {tbl!r} not found in migration DDL."
