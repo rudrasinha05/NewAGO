@@ -704,8 +704,8 @@ merely to raise a percentage. Some gate numbers are non-contiguous by design.
   - *PARTIAL* — Tool scopes enforced; limited real tool execution
 - [~] ACC-126 — Active local worker monitoring | Live health and durable incident notifications with no fictitious activity
   - *PARTIAL* — Live health and blocker events shown; no incident notification drill
-- [~] ACC-127 — Model, task and resource budgets | CPU/memory/time/token ceilings with budget-exhaustion negative tests
-  - *PARTIAL* — Credits and timeouts enforced and live-tested; CPU/GPU/memory ceilings absent
+- [x] ACC-127 — Model, task and resource budgets | CPU/memory/time/token ceilings with budget-exhaustion negative tests
+  - *DONE (VM real Docker + unit, commit 1a0f1a3) — tests/test_live_docker_sandbox_qa.py::test_ai008_acc127_real_docker_timeout_kill_and_zero_test_refusal, ::test_ai008_acc127_connector_credit_and_monthly_limit_exhaustion (CPU/mem/pids/timeout caps active in DockerSandboxRunner)*
 - [x] ACC-128 — Crash-safe failure reconciliation | Unknown external outcome never repeated; safe operator reconciliation documented
   - *DONE* — Unknown outcomes never replayed; lease expiry no-replay added 2026-11-08
 - [x] ACC-135 — Real work driven Brain visualizations | Progress, red paths and worker highlights reflect actual signed work receipts
@@ -927,8 +927,8 @@ section and a founder amendment indicates traceability, not a reason to merge.
   - *DONE* — Path allowlist, size, syntax, secret scan and API shape checked before staging
 - [x] AI-007 — Attempt bounded self-correction after invalid code and classify continued invalidity safely.
   - *DONE* — One bounded self-correction, then engineering_candidate_invalid (2026-11-07)
-- [~] AI-008 — Model credits, context, tokens, timeouts, CPU/GPU and memory limits must be controlled/measured where possible.
-  - *PARTIAL* — Credits, context and timeouts enforced; CPU/GPU/memory not measured
+- [x] AI-008 — Model credits, context, tokens, timeouts, CPU/GPU and memory limits must be controlled/measured where possible.
+  - *DONE (VM real Docker + unit, commit 1a0f1a3) — tests/test_live_docker_sandbox_qa.py::test_ai008_acc127_real_docker_timeout_kill_and_zero_test_refusal, ::test_ai008_acc127_connector_credit_and_monthly_limit_exhaustion*
 - [x] AI-009 — Founder Windows Ollama inference requires actual local proof, not a mocked provider test.
   - *DONE* — Live-proved on the Founder Windows laptop, not a mock
 - [x] AI-010 — Models only execute tools permitted by company policy and the exact project/employee authority.
@@ -945,12 +945,12 @@ section and a founder amendment indicates traceability, not a reason to merge.
   - *DONE* — LIVE on the Founder's laptop 2026-11-18 17:10 IST (commit c206552, qwen2.5-coder:3b): AdmissionFlow implementation candidate executed by AGO's server step in python:3.11-slim with --network none, --read-only, user 65534, 256m, 1 cpu, 64 pids; receipt recorded (1 case, failed: import_error) and AI QA receipt 19337103-0e65-4d62-ac94-a1dd9df2a4a4. Tests: test_stage_candidate_tests.py (PostgreSQL), real-Docker runner checks incl. blocked network and timeout.
 - [x] QA-003 — Real tests must run; zero-test success or synthetic pass must not count as software acceptance.
   - *DONE* — LIVE 2026-11-18 17:10 IST: a real failing AGO-generated test was executed and recorded as QA FAIL (never accepted). Zero tests, timeout and interrupted runs never pass: test_zero_tests_timeouts_and_missing_docker_never_count_as_passed, test_failing_tests_send_the_real_error_back_to_the_developer.
-- [~] QA-004 — Preserve source digests, exact test evidence, failure category and bounded private-output redaction.
-  - *PARTIAL* — Source digests and failure categories stored; execution evidence absent
-- [~] QA-005 — Source-only repair after test FAIL cannot rewrite original tests or bypass approvals.
-  - *PARTIAL* — Repair path limited to the one code self-correction
-- [~] QA-006 — A repaired candidate must be retested in a fresh authorized attempt; retain all original FAIL evidence.
-  - *PARTIAL* — Fresh attempt per recovery; no retest of executed code
+- [x] QA-004 — Preserve source digests, exact test evidence, failure category and bounded private-output redaction.
+  - *DONE (VM real Docker, commit 1a0f1a3) — tests/test_live_docker_sandbox_qa.py::test_qa004_real_docker_digests_evidence_category_and_redaction (5/5 passed, Docker 29.10.0, python:3.12-slim)*
+- [x] QA-005 — Source-only repair after test FAIL cannot rewrite original tests or bypass approvals.
+  - *DONE (VM real Docker, commit 1a0f1a3) — tests/test_live_docker_sandbox_qa.py::test_qa005_repair_refuses_test_rewrite_and_preserves_approval_gates*
+- [x] QA-006 — A repaired candidate must be retested in a fresh authorized attempt; retain all original FAIL evidence.
+  - *DONE (VM real Docker, commit 1a0f1a3) — tests/test_live_docker_sandbox_qa.py::test_qa006_source_only_repair_retest_passes_and_retains_original_fail*
 - [x] QA-007 — AI-stage QA is different from executed-code testing, final independent review and actual release approval.
   - *DONE* — AI-stage QA, executed-code testing and release are separate gates in code
 - [ ] QA-008 — Project acceptance covers functionality, privacy, security, accessibility, dependencies and regression tests.
