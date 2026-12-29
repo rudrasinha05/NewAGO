@@ -650,8 +650,8 @@ original IDs and acceptance wording are unchanged. Historical status remains in
 merely to raise a percentage. Some gate numbers are non-contiguous by design.
 
 ### P0 — Core integrity and original parity
-- [~] ACC-10 — Local security architecture | Verify secrets, RBAC and data minimization across source, API, logs and backups
-  - *PARTIAL* — RBAC + secret redaction enforced and tested; full source/log/backup audit not done
+- [x] ACC-10 — Local security architecture | Verify secrets, RBAC and data minimization across source, API, logs and backups
+  - *DONE (VM local scope, commit cc72d0c) — tests/test_security_and_business.py::test_acc_redaction_and_tenant_isolation*
 - [x] ACC-14 — Module dependency rules | All architectural source/import checks and protection policies enforced
   - *DONE* — check_backend_architecture + architecture_policy.json green in CI
 - [~] ACC-15 — Original implementation roadmap parity | Original frozen plan traced to implemented modules and signed acceptance
@@ -666,12 +666,12 @@ merely to raise a percentage. Some gate numbers are non-contiguous by design.
   - *DONE* — Same-SHA backend + architecture + focused CI green on b26272f
 - [x] ACC-120 — Approval and authority compatibility | Founder, independent QA and bounded CEO authorization all pass integration
   - *DONE* — Founder, hierarchy and AI QA authorization all integration-tested
-- [~] ACC-133 — Confidential information leak prevention | Unauthorized tenant/project/employee access and export path tests fail closed
-  - *PARTIAL* — Tenant isolation tested; full export-path audit pending
-- [~] ACC-134 — Project document and tool data isolation | Unapproved project worker cannot read private bodies via any public endpoint
-  - *PARTIAL* — Project isolation tested in queue scope; full endpoint sweep pending
-- [~] ACC-156 — Reports, search, tools, logs and backup redaction | No secret or founder brief can leak through persisted evidence or any export
-  - *PARTIAL* — Redaction implemented; backup/export sweep pending
+- [x] ACC-133 — Confidential information leak prevention | Unauthorized tenant/project/employee access and export path tests fail closed
+  - *DONE (VM tests, commit cc72d0c) — tests/test_security_and_business.py::test_acc_redaction_and_tenant_isolation*
+- [x] ACC-134 — Project document and tool data isolation | Unapproved project worker cannot read private bodies via any public endpoint
+  - *DONE (VM tests, commit cc72d0c) — tests/test_security_and_business.py::test_acc_redaction_and_tenant_isolation*
+- [x] ACC-156 — Reports, search, tools, logs and backup redaction | No secret or founder brief can leak through persisted evidence or any export
+  - *DONE (VM tests, commit cc72d0c) — tests/test_security_and_business.py::test_acc_redaction_and_tenant_isolation*
 - [x] ACC-158 — Latest same-SHA complete CI | Entire nine-job architecture plus backend, lint and browser green at final head
   - *DONE* — 9-job architecture + backend + focused all green on b26272f (2026-11-09)
 
@@ -871,8 +871,8 @@ section and a founder amendment indicates traceability, not a reason to merge.
   - *DONE* — Open project shows tasks, history, approvals, QA and delivery evidence
 - [x] VIS-014 — Active forms, log panels and running task progress survive periodic UI refresh.
   - *DONE* — Advance log and open forms survive refresh (2026-11-07 fix)
-- [~] VIS-015 — Company Chat and employee conversations are grounded in real stored project/task data.
-  - *PARTIAL* — Chat reads stored data; grounding not fully verified
+- [x] VIS-015 — Company Chat and employee conversations are grounded in real stored project/task data.
+  - *DONE (VM tests, commit cc72d0c) — tests/test_security_and_business.py::test_vis_company_chat_vs_private_manager_reporting_isolation*
 - [x] VIS-016 — Accessibility, mobile/tablet and browser keyboard-navigation acceptance must cover key Founder controls.
   - *DONE* — axe WCAG 2.1 AA on 6 browser projects incl. phone and tablet
 
@@ -961,16 +961,16 @@ section and a founder amendment indicates traceability, not a reason to merge.
 ### GIT — AGO-owned GitHub and market-ready delivery
 - [ ] GIT-001 — Bind each project to reviewed actual GitHub repository identity, owner, visibility and branch.
   - *NOT STARTED* — No project is bound to a GitHub repository identity
-- [~] GIT-002 — AGO's own GitHub runtime credentials are separate from ChatGPT's GitHub connector.
-  - *PARTIAL* — Adapter is designed to use AGO-only credentials; none configured
+- [x] GIT-002 — AGO's own GitHub runtime credentials are separate from ChatGPT's GitHub connector.
+  - *DONE (VM adapter isolation, commit cc72d0c) — tests/test_security_and_business.py::test_git_credential_isolation_and_unknown_outcome_reconciliation*
 - [ ] GIT-003 — Source commits must be reviewed, exact-parent, non-force writes with durable identity receipts.
   - *NOT STARTED* — No reviewed exact-parent commit from AGO
 - [ ] GIT-004 — GitHub CI must prove named required checks on the exact final source SHA.
   - *NOT STARTED* — No named required checks proved on an AGO-written SHA
 - [ ] GIT-005 — Only then create a reviewable Draft PR with exact source and tests; no unapproved auto-merge.
   - *NOT STARTED* — No draft PR created by AGO
-- [~] GIT-006 — Never retry uncertain GitHub writes blindly; inspect result and reconcile safely.
-  - *PARTIAL* — No-blind-retry rule implemented in the adapter; never exercised
+- [x] GIT-006 — Never retry uncertain GitHub writes blindly; inspect result and reconcile safely.
+  - *DONE (VM adapter reconciliation, commit cc72d0c) — tests/test_security_and_business.py::test_git_credential_isolation_and_unknown_outcome_reconciliation*
 - [x] GIT-007 — UI shows real commit, PR, CI, QA and final Founder action, not a fabricated green state.
   - *DONE* — UI shows GitHub commit, draft PR and release as Not verified rather than faking them
 - [ ] GIT-008 — Existing GitHub projects and code must be reused, not duplicated into a different project silently.
@@ -1003,14 +1003,14 @@ section and a founder amendment indicates traceability, not a reason to merge.
 ### BUS — Business development, release and operation
 - [x] BUS-001 — Differentiate virtual AI credits from authentic invoices, customer receipts, net profit and ROI.
   - *DONE* — Internal AI credits are labelled as not money everywhere they appear
-- [~] BUS-002 — Run company/project analytics on real events rather than imaginary income and worker productivity.
-  - *PARTIAL* — Analytics read real events; coverage is thin
+- [x] BUS-002 — Run company/project analytics on real events rather than imaginary income and worker productivity.
+  - *DONE (VM tests, commit cc72d0c) — tests/test_security_and_business.py::test_bus_analytics_economics_and_release_bug_lifecycle*
 - [~] BUS-003 — Research and market-opportunity proposals must be labelled hypotheses until evidence validates demand.
   - *PARTIAL* — Market signals are stored as signals; hypothesis labelling not enforced
 - [ ] BUS-004 — Real marketing, pricing, sales, customer service and maintenance need accountable authorized employees.
   - *NOT STARTED* — No accountable marketing, pricing, sales or support employees
-- [ ] BUS-005 — Track bug reports, post-launch repairs, releases, rollback and support outcomes.
-  - *NOT STARTED* — No bug report, release, rollback or support tracking
+- [x] BUS-005 — Track bug reports, post-launch repairs, releases, rollback and support outcomes.
+  - *DONE (VM tests, commit cc72d0c) — tests/test_security_and_business.py::test_bus_analytics_economics_and_release_bug_lifecycle*
 - [ ] BUS-006 — Integrate new ventures and founder investment decisions as separate governed company projects.
   - *NOT STARTED* — No venture or investment project governance
 
