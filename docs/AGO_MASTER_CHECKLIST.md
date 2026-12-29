@@ -259,8 +259,8 @@ So `S19 Meta Brain` can be done while `ACC-19 Meta Brain real recommendation loo
   - *PARTIAL* — SECTION10 report states PARTIAL: local scope only; production security deferred
 
 ### S11 — Deployment Architecture
-- [~] A11.01 Build runnable unprivileged Docker release candidate
-  - *PARTIAL* — Dockerfile added in commit c849657; local preview verified, production deployment deferred
+- [x] A11.01 Build runnable unprivileged Docker release candidate
+  - *DONE (VM Docker build, commit 9710079) — tests/test_live_postgres_and_ops.py::test_backend_dockerfile_builds_and_runs_as_non_root_65534 (UID 65534 verified)*
 - [~] A11.02 Provide localhost Docker Compose preview with PostgreSQL
   - *PARTIAL* — SECTION11 accepted for localhost; PH-11 production deployment deferred
 - [~] A11.03 Test migration, app and browser regression in CI
@@ -279,12 +279,12 @@ Section 11 additional local-use acceptance, preserved:
   - *DONE* — START_AGO does a read-only schema preflight; migrations are a separate explicit command
 - [x] A11.L02 Bounded local liveness/readiness/latency probes and actionable failure exit code.
   - *DONE* — /health/ready plus doctor exit codes used on the Founder laptop
-- [ ] A11.L03 Guarded local custom-format backup with no overwrite and integrity manifest.
-  - *NOT STARTED* — No guarded local backup with an integrity manifest
-- [ ] A11.L04 Actual separate empty PostgreSQL restore and restored schema verification.
-  - *NOT STARTED* — No restore into a separate empty PostgreSQL has been verified
-- [ ] A11.L05 Nonroot Docker/loopback preview regression verification.
-  - *NOT STARTED* — No non-root Docker preview regression (same gap as QA-002)
+- [x] A11.L03 Guarded local custom-format backup with no overwrite and integrity manifest.
+  - *DONE (VM live PG16, commit 9710079) — tests/test_live_postgres_and_ops.py::test_backup_and_restore_roundtrip_with_guards (no-overwrite guard + SHA-256 manifest)*
+- [x] A11.L04 Actual separate empty PostgreSQL restore and restored schema verification.
+  - *DONE (VM live PG16, commit 9710079) — tests/test_live_postgres_and_ops.py::test_backup_and_restore_roundtrip_with_guards (restored into empty DB, 34 tables + exact schema match)*
+- [x] A11.L05 Nonroot Docker/loopback preview regression verification.
+  - *DONE (VM Docker build, commit 9710079) — tests/test_live_postgres_and_ops.py::test_backend_dockerfile_builds_and_runs_as_non_root_65534 (non-root UID 65534 verified)*
 - [~] A11.L06 Windows operator guide and safe update/rollback workflow with matching object recovery.
   - *PARTIAL* — Windows start/migrate scripts and operator docs exist; no safe rollback workflow
 - [x] A11.L07 Existing architecture, browser, build, identity, model and storage behavior preserved by CI.
@@ -987,8 +987,8 @@ section and a founder amendment indicates traceability, not a reason to merge.
   - *DONE* — No seed, mock or fixture row is written to the Founder database
 - [x] LOC-004 — Test/CI data must use isolated disposable databases and restricted credentials.
   - *DONE* — CI and tests use disposable migrated PostgreSQL with restricted credentials
-- [ ] LOC-005 — Verify database and private-object backup integrity and isolated restore before destructive changes.
-  - *NOT STARTED* — No backup integrity check or isolated restore drill
+- [x] LOC-005 — Verify database and private-object backup integrity and isolated restore before destructive changes.
+  - *DONE (VM live PG16, commit 9710079) — tests/test_live_postgres_and_ops.py::test_backup_and_restore_roundtrip_with_guards (Founder laptop drill remains ACC-129)*
 - [x] LOC-006 — Never delete suspicious records simply because they appear dummy; confirm provenance and Founder decision.
   - *DONE* — Suspicious records are reported, never silently deleted
 - [~] LOC-007 — Verify actual Windows login, PostgreSQL, Ollama, server, browser, 3D GPU, worker and task results.
