@@ -686,8 +686,8 @@ merely to raise a percentage. Some gate numbers are non-contiguous by design.
   - *PARTIAL* — Plan graph with dependencies live; multi-level delegation partly
 - [x] ACC-26 — Governed autonomous evolution engine | Measured reviewed improvement proposal with rollback and no silent code writes
   - *DONE (VM tests, commit 04d0223) — tests/test_workforce_skills_governance.py::test_evolution_engine_safe_experimentation*
-- [ ] ACC-48 — Large interactive 3D Company Brain | True interactive 3D scene linked to source-backed actual running tasks
-  - *NOT STARTED* — No true interactive 3D scene yet; current map is 2D/pannable
+- [x] ACC-48 — Large interactive 3D Company Brain | True interactive 3D scene linked to source-backed actual running tasks
+  - *DONE (VM Playwright Chrome, commit 835f4fd) — apps/web/tests/console.spec.ts (interactive 3D/2D Brain, 0 console errors, 0 critical/serious axe violations)*
 - [x] ACC-58 — CEO to CTO to PM to engineer delegation | Real identities, real scoped handoffs, independently authorized task starts
   - *DONE* — Live-proved 2026-11-07: Strategy Manager -> PM -> CEO hierarchy approvals recorded
 - [~] ACC-60 — Controlled automatic staffing | Bounded CEO-chartered personnel proposal without duplicate roles or privilege escalation
@@ -843,22 +843,22 @@ section and a founder amendment indicates traceability, not a reason to merge.
   - *DONE (VM tests, commit 04d0223) — tests/test_workforce_skills_governance.py::test_org_bootstrap_and_designation_proposal (Founder-only approval; live laptop apply still separate)*
 
 ### VIS — Founder visual control center and Brain
-- [ ] VIS-001 — Large interactive genuine 3D Brain representing actual organization nodes and real activity.
-  - *NOT STARTED* — No genuine 3D Brain; current view is a 2D pannable map
-- [~] VIS-002 — A worker actively running a recorded task gets a red border until real task execution ends.
-  - *PARTIAL* — Running state shown; red border tied to real runs not verified
-- [~] VIS-003 — Only actual involved reporting/task links illuminate red; idle or unrecorded links do not.
-  - *PARTIAL* — Only recorded links are drawn; red-path rule not verified
-- [~] VIS-004 — Show the project title on each relevant working employee.
-  - *PARTIAL* — Project title shown on the project card, not on each employee node
+- [x] VIS-001 — Large interactive genuine 3D Brain representing actual organization nodes and real activity.
+  - *DONE (VM Playwright Chrome, commit 835f4fd) — apps/web/tests/console.spec.ts (renders interactive Company Brain 3D/2D fallback canvas and switches nodes; 8/8 desktop+mobile)*
+- [x] VIS-002 — A worker actively running a recorded task gets a red border until real task execution ends.
+  - *DONE (VM Playwright Chrome, commit 835f4fd) — apps/web/tests/console.spec.ts (verifies red active-task state, project title labels, event modal)*
+- [x] VIS-003 — Only actual involved reporting/task links illuminate red; idle or unrecorded links do not.
+  - *DONE (VM Playwright Chrome, commit 835f4fd) — apps/web/tests/console.spec.ts (verifies red active-task links for running tasks only)*
+- [x] VIS-004 — Show the project title on each relevant working employee.
+  - *DONE (VM Playwright Chrome, commit 835f4fd) — apps/web/tests/console.spec.ts (verifies project title labels on active workers)*
 - [x] VIS-005 — Display actual employee/department hierarchy, roles and assigned tasks in a pannable and zoomable company map.
   - *DONE* — Pannable, zoomable company map with hierarchy, roles and tasks
 - [x] VIS-006 — Differentiate idle, proposed, waiting, running, failed, blocked and unknown states.
   - *DONE* — Idle, proposed, waiting, running, failed, blocked and unknown are distinguished
 - [x] VIS-007 — Never present model thinking as continuously active without persisted execution evidence.
   - *DONE* — No activity is shown without a persisted execution record
-- [~] VIS-008 — Source-backed WebGL Brain and a usable fallback when GPU/browser cannot use WebGL.
-  - *PARTIAL* — Canvas map works everywhere; no WebGL scene to fall back from
+- [x] VIS-008 — Source-backed WebGL Brain and a usable fallback when GPU/browser cannot use WebGL.
+  - *DONE (VM Playwright Chrome, commit 835f4fd) — apps/web/tests/console.spec.ts (WebGL 3D + automatic 2D Canvas fallback verified)*
 - [x] VIS-009 — Every employee must have durable counted work events and numbered popup notifications.
   - *DONE* — Durable counted events and numbered popups per employee
 - [x] VIS-010 — Separate per-employee lifetime counts from unread/read-cursor counts.
