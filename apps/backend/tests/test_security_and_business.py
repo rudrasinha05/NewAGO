@@ -13,12 +13,12 @@ import pytest
 
 from ago.config import redact_database_url
 from ago.qa.redaction import redact_and_bound_output
-from ago.domain.primitives import TenantIsolationViolation, BusinessRuleViolation
+from ago.domain.primitives import TenantIsolationViolation
 from ago.ai.models import validate_credential_not_consumer_quota, CredentialKind, ConsumerQuotaNotTransferableError
 from ago.modules.economics import VirtualCreditAccount, RealFinancialRecord, EconomicsRepository
 from ago.modules.auth_rbac import InMemoryAuthRepository, AuthRbacService, Role, ROLE_PERMISSIONS
 from ago.github.adapter import GovernedGitHubAdapter, FileChange
-from ago.github.models import PendingWriteState, GitHubPolicyViolationError, GitHubUnknownOutcomeError
+from ago.github.models import GitHubUnknownOutcomeError
 from ago.github.lifecycle import ReleaseAndBugTracker, ReleaseState, BugStatus
 
 
@@ -53,7 +53,7 @@ def test_acc_redaction_and_tenant_isolation() -> None:
     # 4. RBAC / permission check for private report reading (ACC-133/134)
     auth_repo = InMemoryAuthRepository()
     service = AuthRbacService(auth_repo)
-    user_emp = service.register_user(tenant_id=tenant_a, username="staff_eng", password="StrongPassword123!", role=Role.EMPLOYEE)
+    service.register_user(tenant_id=tenant_a, username="staff_eng", password="StrongPassword123!", role=Role.EMPLOYEE)
     
     # Employee role lacks reports.private.read
     assert "reports.private.read" not in ROLE_PERMISSIONS[Role.EMPLOYEE]

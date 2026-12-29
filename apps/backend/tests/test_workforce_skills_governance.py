@@ -3,14 +3,13 @@
 from __future__ import annotations
 
 import pytest
-from datetime import datetime, timedelta, UTC
 
 from ago.modules.skills import SkillLibrary, SkillDefinition
-from ago.modules.workforce_manager import WorkforceManager, EmployeeRecord
-from ago.modules.org_os import OrgOsService, OrgNode, BoardDebateSession, BoardVote, CEOCharter
-from ago.modules.brain import BrainService, BrainObservation, BrainRecommendation, enforce_constitution_over_dna
+from ago.modules.workforce_manager import WorkforceManager
+from ago.modules.org_os import OrgOsService
+from ago.modules.brain import BrainService, enforce_constitution_over_dna
 from ago.modules.evolution import EvolutionRepository, EvolutionObservation, PolicyProposal
-from ago.domain.primitives import BusinessRuleViolation, ConstitutionalViolation, TenantIsolationViolation
+from ago.domain.primitives import BusinessRuleViolation, ConstitutionalViolation
 
 
 # 1. SKL-001..005: Skills Library & Governance Tests
@@ -269,7 +268,7 @@ def test_org_ceo_charter_and_private_channel() -> None:
 
 # 4. ACC-19 / ACC-123 / ACC-26: Meta Brain & Evolution Engine Tests
 def test_brain_meta_observation_and_constitution_precedence() -> None:
-    brain_svc = BrainService()
+    BrainService()
     # Constitution > DNA check (violating protected policy or immutable law)
     with pytest.raises(ConstitutionalViolation):
         enforce_constitution_over_dna({"require_independent_approval": False})
