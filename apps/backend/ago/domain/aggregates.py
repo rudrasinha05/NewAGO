@@ -10,7 +10,6 @@ from ago.domain.primitives import (
     AggregateRoot,
     BusinessRuleViolation,
     ConstitutionalViolation,
-    TenantId,
 )
 
 

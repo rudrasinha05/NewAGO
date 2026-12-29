@@ -15,7 +15,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from ago.domain import BusinessRuleViolation, TenantIsolationViolation
+from ago.domain import BusinessRuleViolation
 
 
 def _now_iso() -> str:
