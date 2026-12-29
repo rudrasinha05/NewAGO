@@ -372,6 +372,68 @@ class EconomicsRepository:
                 if r.tenant_id == tenant_id
             ]
 
+    # --- BUS-003: Market-Opportunity Proposals Labelled Hypothesis Until Validated ---
+
+    def create_market_proposal(
+        self,
+        *,
+        tenant_id: str,
+        proposal_id: str,
+        title: str,
+        summary: str,
+        created_by: str,
+        evidence_refs: list[str] | None = None,
+    ) -> dict[str, Any]:
+        with self._lock:
+            # BUS-003: Every newly created market proposal starts strictly labelled 'hypothesis'.
+            rec: dict[str, Any] = {
+                "proposal_id": proposal_id.strip(),
+                "tenant_id": tenant_id,
+                "title": title.strip(),
+                "summary": summary.strip(),
+                "created_by": created_by,
+                "label": "hypothesis",
+                "evidence_refs": list(evidence_refs or []),
+                "validated_by": None,
+                "created_at": _now_iso(),
+                "validated_at": None,
+            }
+            pg_store.upsert_record(tenant_id, _MODULE, "market_proposal", rec["proposal_id"], rec)
+            self._log(tenant_id, "market_proposal_created", created_by, False, {"proposal_id": rec["proposal_id"], "label": "hypothesis"})
+            return rec
+
+    def validate_market_proposal(
+        self,
+        *,
+        tenant_id: str,
+        proposal_id: str,
+        validated_by: str,
+        evidence_refs: list[str],
+    ) -> dict[str, Any]:
+        with self._lock:
+            clean_refs = [r.strip() for r in evidence_refs if r and r.strip()]
+            if not clean_refs:
+                raise BusinessRuleViolation(
+                    "BUS-003: Cannot promote hypothesis to validated_demand without concrete evidence references."
+                )
+            rec = pg_store.get_record(tenant_id, _MODULE, "market_proposal", proposal_id)
+            if rec is None:
+                raise BusinessRuleViolation(f"Market proposal '{proposal_id}' not found.")
+            rec["evidence_refs"] = clean_refs
+            rec["label"] = "validated_demand"
+            rec["validated_by"] = validated_by
+            rec["validated_at"] = _now_iso()
+            pg_store.upsert_record(tenant_id, _MODULE, "market_proposal", proposal_id, rec)
+            self._log(tenant_id, "market_proposal_validated", validated_by, False, {"proposal_id": proposal_id, "label": "validated_demand", "evidence_count": len(clean_refs)})
+            return rec
+
+    def get_market_proposal(self, tenant_id: str, proposal_id: str) -> dict[str, Any]:
+        with self._lock:
+            rec = pg_store.get_record(tenant_id, _MODULE, "market_proposal", proposal_id)
+            if rec is None:
+                raise BusinessRuleViolation(f"Market proposal '{proposal_id}' not found.")
+            return rec
+
 
 _default_repo = EconomicsRepository()
 

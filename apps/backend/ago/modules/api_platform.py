@@ -290,6 +290,80 @@ class APIPlatformRepository:
                 "capacity": capacity,
             }
 
+    # --- ACC-125: Tenant-Scoped Safe Tool Execution with Audit Trail ---
+
+    def register_tool(
+        self,
+        *,
+        tenant_id: str,
+        tool_id: str,
+        name: str,
+        required_scope: str,
+        approved: bool = True,
+    ) -> dict[str, Any]:
+        with self._lock:
+            tool = {
+                "tool_id": tool_id.strip(),
+                "tenant_id": tenant_id,
+                "name": name.strip(),
+                "required_scope": required_scope.strip(),
+                "approved": approved,
+                "registered_at": _now_iso(),
+            }
+            pg_store.upsert_record(tenant_id, _MODULE, "tool", tool["tool_id"], tool)
+            return tool
+
+    def execute_tool(
+        self,
+        *,
+        tenant_id: str,
+        tool_id: str,
+        employee_id: str,
+        employee_scopes: list[str],
+        payload: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        with self._lock:
+            tool = pg_store.get_record(tenant_id, _MODULE, "tool", tool_id)
+            if tool is None:
+                other = _fetch_any_tenant("tool", tool_id)
+                if other is not None:
+                    self._assert_tenant(other.get("tenant_id", ""), tenant_id, tool_id)
+                raise BusinessRuleViolation(f"Tool '{tool_id}' not found in tenant '{tenant_id}'.")
+            if not tool.get("approved", False):
+                raise BusinessRuleViolation(f"Tool '{tool_id}' is not approved for execution.")
+            req_scope = str(tool["required_scope"])
+            if req_scope not in employee_scopes and "*" not in employee_scopes:
+                denied = {
+                    "receipt_id": _new_id("tool-aud"),
+                    "tenant_id": tenant_id,
+                    "tool_id": tool_id,
+                    "employee_id": employee_id,
+                    "required_scope": req_scope,
+                    "status": "denied",
+                    "reason": "insufficient_employee_scope",
+                    "executed_at": _now_iso(),
+                }
+                pg_store.upsert_record(tenant_id, _MODULE, "tool_audit", denied["receipt_id"], denied)
+                raise BusinessRuleViolation(
+                    f"Employee '{employee_id}' lacks required scope '{req_scope}' for tool '{tool_id}'."
+                )
+            receipt = {
+                "receipt_id": _new_id("tool-aud"),
+                "tenant_id": tenant_id,
+                "tool_id": tool_id,
+                "employee_id": employee_id,
+                "required_scope": req_scope,
+                "status": "executed",
+                "payload_keys": sorted((payload or {}).keys()),
+                "executed_at": _now_iso(),
+            }
+            pg_store.upsert_record(tenant_id, _MODULE, "tool_audit", receipt["receipt_id"], receipt)
+            return receipt
+
+    def list_tool_audit(self, tenant_id: str) -> list[dict[str, Any]]:
+        with self._lock:
+            return pg_store.list_records(tenant_id, _MODULE, "tool_audit")
+
 
 _default_repo = APIPlatformRepository()
 

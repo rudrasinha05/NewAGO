@@ -548,3 +548,123 @@ class WorkforceManager:
     def get_employee_history(self, employee_id: str) -> List[EmployeeHistoryEvent]:
         with self._lock:
             return [h.model_copy(deep=True) for h in self.history if h.employee_id == employee_id]
+
+    # --- ACC-60: Controlled Automatic Staffing Proposals ---
+
+    def propose_staffing(
+        self,
+        *,
+        proposal_id: str,
+        proposed_role: str,
+        proposed_name: str,
+        requested_scopes: List[str],
+        charter_allowed_scopes: List[str],
+        charter_active: bool,
+        proposed_by: str = "ceo-01",
+    ) -> dict[str, Any]:
+        with self._lock:
+            if not charter_active:
+                raise ConstitutionalViolation(
+                    "ACC-60: Automatic staffing proposal requires an active CEO charter.",
+                    code="charter_inactive",
+                )
+            norm_role = proposed_role.strip()
+            if norm_role in {"Founder", "FounderAssistant", "CEO"}:
+                raise ConstitutionalViolation(
+                    f"ACC-60: Privilege escalation forbidden; cannot auto-staff role '{norm_role}'.",
+                    code="staffing_privilege_escalation",
+                )
+            for scope in requested_scopes:
+                if scope not in charter_allowed_scopes and "*" not in charter_allowed_scopes:
+                    raise ConstitutionalViolation(
+                        f"ACC-60: Requested scope '{scope}' exceeds CEO charter bounds.",
+                        code="staffing_scope_escalation",
+                    )
+            existing_roles = {e.role.lower() for e in self.employees}
+            if norm_role.lower() in existing_roles:
+                raise BusinessRuleViolation(
+                    f"ACC-60: Duplicate role '{norm_role}' already exists in tenant workforce.",
+                    code="duplicate_staffing_role",
+                )
+            proposal: dict[str, Any] = {
+                "proposal_id": proposal_id.strip(),
+                "tenant_id": self.tenant_id,
+                "proposed_role": norm_role,
+                "proposed_name": proposed_name.strip(),
+                "requested_scopes": list(requested_scopes),
+                "proposed_by": proposed_by,
+                "status": "pending_approval",
+                "created_at": datetime.now(UTC).isoformat(),
+            }
+            pg_store.upsert_record(self.tenant_id, self.MODULE, "staffing_proposal", proposal["proposal_id"], proposal)
+            return proposal
+
+    # --- ACC-126: Active Local Worker Monitoring & Durable Incident Notifications ---
+
+    def record_worker_heartbeat(
+        self,
+        *,
+        worker_id: str,
+        status: Literal["healthy", "degraded", "stopped"] = "healthy",
+        observed_at: Optional[datetime] = None,
+        detail: str = "",
+    ) -> dict[str, Any]:
+        with self._lock:
+            emp = self._find(worker_id)
+            if emp is None:
+                raise BusinessRuleViolation(f"Worker '{worker_id}' not found.", code="employee_not_found")
+            ts = (observed_at or datetime.now(UTC)).isoformat()
+            hb: dict[str, Any] = {
+                "worker_id": worker_id,
+                "tenant_id": self.tenant_id,
+                "status": status,
+                "last_seen_at": ts,
+                "detail": detail.strip(),
+                "synthetic": False,
+            }
+            pg_store.upsert_record(self.tenant_id, self.MODULE, "heartbeat", worker_id, hb)
+            return hb
+
+    def check_worker_health(
+        self,
+        *,
+        worker_id: str,
+        max_stale_seconds: float = 60.0,
+        now: Optional[datetime] = None,
+    ) -> dict[str, Any]:
+        with self._lock:
+            current = now or datetime.now(UTC)
+            hb = pg_store.get_record(self.tenant_id, self.MODULE, "heartbeat", worker_id)
+            if hb is None:
+                incident = {
+                    "incident_id": f"inc-{uuid.uuid4().hex[:10]}",
+                    "tenant_id": self.tenant_id,
+                    "worker_id": worker_id,
+                    "severity": "high",
+                    "reason": "missing_heartbeat",
+                    "detail": f"No live heartbeat recorded for worker '{worker_id}'.",
+                    "created_at": current.isoformat(),
+                }
+                pg_store.upsert_record(self.tenant_id, self.MODULE, "incident", incident["incident_id"], incident)
+                return {"worker_id": worker_id, "healthy": False, "reason": "missing_heartbeat", "incident": incident}
+            last_seen = datetime.fromisoformat(str(hb["last_seen_at"]))
+            age = (current - last_seen).total_seconds()
+            if hb.get("status") != "healthy" or age > max_stale_seconds:
+                reason = "stale_heartbeat" if age > max_stale_seconds else f"status_{hb.get('status')}"
+                incident = {
+                    "incident_id": f"inc-{uuid.uuid4().hex[:10]}",
+                    "tenant_id": self.tenant_id,
+                    "worker_id": worker_id,
+                    "severity": "high",
+                    "reason": reason,
+                    "detail": f"Worker '{worker_id}' unhealthy ({reason}, age={round(age, 2)}s).",
+                    "created_at": current.isoformat(),
+                }
+                pg_store.upsert_record(self.tenant_id, self.MODULE, "incident", incident["incident_id"], incident)
+                return {"worker_id": worker_id, "healthy": False, "reason": reason, "incident": incident}
+            return {"worker_id": worker_id, "healthy": True, "age_seconds": round(age, 2), "incident": None}
+
+    def list_incidents(self) -> List[dict[str, Any]]:
+        with self._lock:
+            return pg_store.list_records(self.tenant_id, self.MODULE, "incident")
+

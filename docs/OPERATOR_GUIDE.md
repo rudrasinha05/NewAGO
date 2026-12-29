@@ -88,3 +88,22 @@ If an update encounters issues or fails preflight/health checks:
    ```bash
    python3 scripts/doctor.py --require-db
    ```
+
+## Matching Object Recovery (A11.L06)
+
+When rolling back or restoring a PostgreSQL backup (`scripts/restore_db.py`), always recover the matching local object-storage artifacts directory (`AGO_OBJECT_STORE_DIR`, default `./data/objects`) from the same backup timestamp:
+
+1. **Snapshot objects alongside DB backup:** Create a SHA-256 manifest of `./data/objects` at the same time as `scripts/backup_db.py`:
+   ```powershell
+   # Windows PowerShell
+   Compress-Archive -Path .\data\objects\* -DestinationPath .\backups\objects_<timestamp>.zip
+   Get-FileHash .\backups\objects_<timestamp>.zip -Algorithm SHA256
+   ```
+   ```bash
+   # Linux / macOS
+   tar -czf ./backups/objects_<timestamp>.tar.gz -C ./data objects
+   sha256sum ./backups/objects_<timestamp>.tar.gz
+   ```
+2. **Verify checksum before object recovery:** Confirm the SHA-256 hash matches the manifest recorded with the PostgreSQL dump before extracting.
+3. **Isolated restore (no overwrite):** Extract into a new directory first (`./data/objects_restored_<timestamp>`), verify file counts match the database `artifact` / `memory_records` references, then swap atomically while AGO is stopped.
+4. **Post-recovery check:** Run `python scripts/doctor.py --require-db` and confirm readiness before starting AGO with `python scripts/start_ago.py`.

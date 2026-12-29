@@ -696,3 +696,119 @@ class OrgOsService:
         if reader_role in {"Founder", "CEO"}:
             return reports
         return [m for m in reports if m.sender_id == reader_id or m.recipient_id == reader_id]
+
+    # --- ACC-21: Approved Task Schedule, Dispatch, Lifecycle & Concurrency ---
+
+    def schedule_task(
+        self,
+        *,
+        tenant_id: str,
+        task_id: str,
+        title: str,
+        worker_id: str,
+        approved_by_role: str,
+        max_concurrent_per_worker: int = 2,
+    ) -> dict[str, Any]:
+        tid = self._require_tenant(tenant_id)
+        if approved_by_role not in {"Founder", "CEO", "DeptHead", "Manager"}:
+            raise BusinessRuleViolation(
+                f"Role '{approved_by_role}' cannot approve task schedules.",
+                code="schedule_approval_denied",
+            )
+        if not task_id.strip() or not title.strip() or not worker_id.strip():
+            raise BusinessRuleViolation("task_id, title, and worker_id are required.", code="invalid_task")
+        if max_concurrent_per_worker < 1:
+            raise BusinessRuleViolation("max_concurrent_per_worker must be >= 1.", code="invalid_concurrency")
+        record: dict[str, Any] = {
+            "task_id": task_id.strip(),
+            "tenant_id": tid,
+            "title": title.strip(),
+            "worker_id": worker_id.strip(),
+            "approved_by_role": approved_by_role,
+            "max_concurrent_per_worker": max_concurrent_per_worker,
+            "status": "approved",
+            "created_at": datetime.now(UTC).isoformat(),
+            "dispatched_at": None,
+            "completed_at": None,
+            "outcome": None,
+        }
+        pg_store.upsert_record(tid, "org_os", "scheduled_task", record["task_id"], record)
+        self.repo.append_audit(
+            OrgAuditEvent(
+                tenant_id=tid,
+                actor_id=approved_by_role,
+                action="task_scheduled",
+                detail=f"Scheduled task '{record['task_id']}' for worker '{record['worker_id']}'.",
+            )
+        )
+        return record
+
+    def dispatch_task(self, *, tenant_id: str, task_id: str) -> dict[str, Any]:
+        tid = self._require_tenant(tenant_id)
+        rec = pg_store.get_record(tid, "org_os", "scheduled_task", task_id)
+        if rec is None:
+            raise BusinessRuleViolation(f"Scheduled task '{task_id}' not found.", code="task_not_found")
+        if rec.get("status") != "approved":
+            raise BusinessRuleViolation(
+                f"Cannot dispatch task '{task_id}' from status '{rec.get('status')}'.",
+                code="invalid_task_transition",
+            )
+        worker_id = str(rec["worker_id"])
+        active_count = sum(
+            1
+            for r in pg_store.list_records(tid, "org_os", "scheduled_task")
+            if r.get("worker_id") == worker_id and r.get("status") == "dispatched"
+        )
+        if active_count >= int(rec.get("max_concurrent_per_worker", 1)):
+            raise BusinessRuleViolation(
+                f"Worker '{worker_id}' reached concurrency limit ({active_count}/{rec['max_concurrent_per_worker']}).",
+                code="worker_concurrency_exceeded",
+            )
+        rec["status"] = "dispatched"
+        rec["dispatched_at"] = datetime.now(UTC).isoformat()
+        pg_store.upsert_record(tid, "org_os", "scheduled_task", task_id, rec)
+        self.repo.append_audit(
+            OrgAuditEvent(
+                tenant_id=tid,
+                actor_id=worker_id,
+                action="task_dispatched",
+                detail=f"Dispatched task '{task_id}' to worker '{worker_id}'.",
+            )
+        )
+        return rec
+
+    def complete_task(
+        self,
+        *,
+        tenant_id: str,
+        task_id: str,
+        status: Literal["completed", "failed"] = "completed",
+        outcome: str = "",
+    ) -> dict[str, Any]:
+        tid = self._require_tenant(tenant_id)
+        rec = pg_store.get_record(tid, "org_os", "scheduled_task", task_id)
+        if rec is None:
+            raise BusinessRuleViolation(f"Scheduled task '{task_id}' not found.", code="task_not_found")
+        if rec.get("status") != "dispatched":
+            raise BusinessRuleViolation(
+                f"Cannot complete task '{task_id}' from status '{rec.get('status')}'.",
+                code="invalid_task_transition",
+            )
+        rec["status"] = status
+        rec["completed_at"] = datetime.now(UTC).isoformat()
+        rec["outcome"] = outcome.strip()
+        pg_store.upsert_record(tid, "org_os", "scheduled_task", task_id, rec)
+        self.repo.append_audit(
+            OrgAuditEvent(
+                tenant_id=tid,
+                actor_id=str(rec["worker_id"]),
+                action=f"task_{status}",
+                detail=f"Task '{task_id}' finished with status '{status}'.",
+            )
+        )
+        return rec
+
+    def list_scheduled_tasks(self, tenant_id: str) -> List[dict[str, Any]]:
+        tid = self._require_tenant(tenant_id)
+        return pg_store.list_records(tid, "org_os", "scheduled_task")
+
