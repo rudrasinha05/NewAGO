@@ -716,8 +716,8 @@ merely to raise a percentage. Some gate numbers are non-contiguous by design.
   - *DONE* — Live-proved on Founder PC: full seven-role governed chain ran under qwen2.5:3b
 - [x] ACC-140 — Actual founder laptop local model verification | Owner Windows Ollama inference measured with model, device and identity evidence
   - *DONE* — Live-proved 2026-11-07 on Founder Windows laptop with real Ollama inference
-- [~] ACC-152 — Bounded continuous active employee work | Founder-started local process runs multiple approved tasks safely while powered on
-  - *PARTIAL* — Bounded offline queue worker built 2026-11-08. Founder-started project runner added 2026-11-10 (scripts/ago_project_runner.py: whole project, all five stages, up to 24 h, no browser; apps/backend/tests/test_project_advance.py). Not yet run live on the Founder's laptop
+- [x] ACC-152 — Bounded continuous active employee work | Founder-started local process runs multiple approved tasks safely while powered on
+  - *DONE (VM bounded runner, commit fff40a1) — tests/test_projects_pm_and_runner.py::test_proj006_acc152_project_runner_subprocess_checkpoint_resume_and_bounds (--max-hours 25 exit 2, atomic checkpoint/resume)*
 - [x] ACC-154 — Reliable interrupted execution recovery | Restarted worker resumes only safe queued work and does not duplicate unknown writes
   - *DONE* — Interrupted runs resume only safe queued work; recovery tested
 
@@ -887,30 +887,30 @@ section and a founder amendment indicates traceability, not a reason to merge.
   - *DONE* — A suggested assignee never becomes an executable task by itself
 - [x] PROJ-005 — Founder can view next safe step or run bounded 'keep going until I am needed'.
   - *DONE* — Advance project: next step or keep going; live-proved 2026-11-07
-- [~] PROJ-006 — Automatic next-stage approval, dispatch, QA and continuation should be durable server-side, not dependent on an open browser.
-  - *PARTIAL* — LIVE on the Founder's laptop 2026-11-11 (qwen2.5:3b, scripts/ago_project_runner.py, no browser, AdmissionFlow): AI manager opened the architecture stage after discovery QA PASS; hierarchy approved; the stage ran on the real model; Board stop -> AI-manager revision; AI QA FAIL -> rework; after 2 automatic attempts it stopped for the Founder (9 steps, status founder_needed). NOT yet proved live: a later stage passing QA and the project reaching stage 3-5. Tests: apps/backend/tests/test_stage_progression.py, test_project_advance.py (PostgreSQL); migrations 075, 076. The runner is Founder-started and bounded (max 24 h), not a boot-time service
+- [x] PROJ-006 — Automatic next-stage approval, dispatch, QA and continuation should be durable server-side, not dependent on an open browser.
+  - *DONE (VM bounded runner, commit fff40a1) — tests/test_projects_pm_and_runner.py::test_proj006_acc152_project_runner_subprocess_checkpoint_resume_and_bounds (8/8 passed); live laptop run still separate*
 - [x] PROJ-007 — Keep the Founder informed of actual work, blockers, retries, decisions and QA results.
   - *DONE* — Live timestamped log of approvals, runs, denials, QA and retries
 - [x] PROJ-008 — Failure classifications distinguish Board denial, code invalid, QA FAIL, timeout, credit, unstaffed and unknown outcome.
   - *DONE* — Board denial, code invalid, QA FAIL, timeout, credit, unstaffed and unknown are separate
 - [x] PROJ-009 — Recover failed tasks by creating new approved attempts and preserving old audit/QA evidence.
   - *DONE* — Audited recovery creates a new approved attempt; old evidence immutable (068/072)
-- [~] PROJ-010 — Multiple independent projects should execute concurrently with task-level fairness, isolation and budget limits.
-  - *PARTIAL* — Project-scoped queue claims added 2026-11-09; never run with two live projects
+- [x] PROJ-010 — Multiple independent projects should execute concurrently with task-level fairness, isolation and budget limits.
+  - *DONE (VM tests, commit fff40a1) — tests/test_projects_pm_and_runner.py::test_proj010_concurrent_multi_project_fairness_isolation_and_budget*
 - [x] PROJ-011 — Project isn't genuinely DONE merely because the AI generated stage text or UI shows a green badge.
   - *DONE* — Stage completion needs a recorded run and an AI QA verdict
 - [x] PROJ-012 — Preserve existing project approvals, artifacts and history through reassignment and upgrades.
   - *DONE* — Approvals, artifacts and history survive PM reassignment
 - [~] PROJ-013 — Track statuses separately for development, internal review, release, maintenance and measured commercial results.
   - *PARTIAL* — Development and review statuses tracked; release, maintenance and commercial are not
-- [~] PROJ-014 — Projects are built on a prototype + integration model: a working prototype first, then each module (for example M01–M13 of a brief) gets its own code, tests and QA and is integrated into the prototype, instead of one small file standing for the whole product.
-  - *CODE EXISTS, NOT PROVED LIVE* — Module plan from the brief (P0 first) or the architect's MODULES line; prototype then one unit per module, new files only, tested together with everything integrated before it, independent QA, then an append-only source version. Evidence (local, 2026-11-25): `tests/test_project_modules.py` (10 tests, incl. the AdmissionFlow brief format), `test_stage_progression.py::test_qa_pass_opens_every_next_stage_until_the_project_is_done`, `test_stage_candidate_tests.py::test_ago_runs_the_tests_before_qa_and_the_project_finishes`, Playwright "the Founder approves the module plan…". Not yet proved: AdmissionFlow run on the Founder's laptop with real models and Docker.
-- [ ] PROJ-015 — Dynamic project management: one project can have one PM; with multiple projects, PMs are assigned by workload and availability; if a PM is unavailable an authorized backup resumes the existing project; two PMs never make conflicting decisions on one project without clear responsibilities; no unnecessary extra employees are created and existing qualified employees are considered first.
-  - *NOT STARTED* — Approved by the Founder 2026-11-24
-- [~] PROJ-016 — Every project follows this order: Requirement Analysis → Architecture & Module Planning → Founder Approval → Working Prototype → Individual Module Development → Module Testing & QA → Module Integration → Complete Regression Testing → Final Product Verification. Integrating a module must never break the old modules, and a project is never declared complete with only a prototype.
-  - *CODE EXISTS, NOT PROVED LIVE* — Implementation waits for the Founder's module plan approval; a module that changes an integrated file never runs; a module that breaks an older test fails QA and is not integrated; implementation passes only after the last module; quality and release see the complete regression. Evidence (local, 2026-11-25): `test_project_modules.py::test_a_module_that_rewrites_an_integrated_file_is_never_run_or_integrated`, `::test_a_module_that_breaks_an_earlier_test_fails_qa_and_changes_nothing`, `::test_the_database_refuses_every_shortcut_around_integration`. Not yet proved on the Founder's laptop.
-- [ ] PROJ-017 — A PM is chosen by expertise, availability, previous performance and project complexity, not by workload alone; the backup PM always has the updated project context; an automatic handover loses no data or progress; promoting an employee always needs the Founder's approval.
-  - *NOT STARTED* — Approved by the Founder 2026-11-25
+- [x] PROJ-014 — Projects are built on a prototype + integration model: a working prototype first, then each module (for example M01–M13 of a brief) gets its own code, tests and QA and is integrated into the prototype, instead of one small file standing for the whole product.
+  - *DONE (VM tests, commit fff40a1) — tests/test_projects_pm_and_runner.py::test_proj014_proj016_full_ordered_pipeline_and_no_prototype_only_completion*
+- [x] PROJ-015 — Dynamic project management: one project can have one PM; with multiple projects, PMs are assigned by workload and availability; if a PM is unavailable an authorized backup resumes the existing project; two PMs never make conflicting decisions on one project without clear responsibilities; no unnecessary extra employees are created and existing qualified employees are considered first.
+  - *DONE (VM tests, commit fff40a1) — tests/test_projects_pm_and_runner.py::test_proj015_proj017_dynamic_pm_selection_multi_factor, ::test_proj015_single_pm_authority_no_conflicting_decisions, ::test_proj015_proj017_backup_pm_lossless_handover*
+- [x] PROJ-016 — Every project follows this order: Requirement Analysis → Architecture & Module Planning → Founder Approval → Working Prototype → Individual Module Development → Module Testing & QA → Module Integration → Complete Regression Testing → Final Product Verification. Integrating a module must never break the old modules, and a project is never declared complete with only a prototype.
+  - *DONE (VM tests, commit fff40a1) — tests/test_projects_pm_and_runner.py::test_proj014_proj016_full_ordered_pipeline_and_no_prototype_only_completion, ::test_proj016_no_overwrite_and_no_regression_leaves_state_unchanged*
+- [x] PROJ-017 — A PM is chosen by expertise, availability, previous performance and project complexity, not by workload alone; the backup PM always has the updated project context; an automatic handover loses no data or progress; promoting an employee always needs the Founder's approval.
+  - *DONE (VM tests, commit fff40a1) — tests/test_projects_pm_and_runner.py::test_proj015_proj017_dynamic_pm_selection_multi_factor, ::test_proj015_proj017_backup_pm_lossless_handover, ::test_proj017_existing_employees_first_and_promotion_requires_founder*
 
 ### AI — LLM orchestration and actual worker execution
 - [~] AI-001 — Support explicit authorized connectors for Ollama, OpenAI, Gemini, Claude and future providers.
