@@ -463,20 +463,20 @@ Section 11 additional local-use acceptance, preserved:
   - *DONE* — SECTIONS21_27 acceptance
 
 ### S24 — Organizational Economics
-- [~] A24.01 Enforce a tenant virtual-credit budget and usage ledger
-  - *PARTIAL* — SECTIONS24_26_27 measurement acceptance states PARTIAL
-- [~] A24.02 Simulate bounded credit consumption and failure risk
-  - *PARTIAL* — SECTIONS24_26_27 measurement acceptance states PARTIAL
-- [~] A24.03 Measure real model, storage, execution, tool and time expenses
-  - *PARTIAL* — SECTIONS24_26_27 measurement acceptance states PARTIAL
-- [~] A24.04 Measure opportunity costs and observed return on investment
-  - *PARTIAL* — SECTIONS24_26_27 measurement acceptance states PARTIAL
-- [~] A24.05 Assign governed department and employee budgets
-  - *PARTIAL* — SECTIONS24_26_27 measurement acceptance states PARTIAL
-- [~] A24.06 Reconcile company budgets with actual invoices and revenue
-  - *PARTIAL* — SECTIONS24_26_27 measurement acceptance states PARTIAL
-- [~] A24.07 Optimize for audited real-world cost and profit with controls
-  - *PARTIAL* — SECTIONS24_26_27 measurement acceptance states PARTIAL
+- [x] A24.01 Enforce a tenant virtual-credit budget and usage ledger
+  - *DONE (VM PG16 restart + 1:1 test, commit 09a693d) — tests/test_s24_s26_s27_items.py::test_item_a24_01_tenant_virtual_credit_budget_and_ledger*
+- [x] A24.02 Simulate bounded credit consumption and failure risk
+  - *DONE (VM PG16 restart + 1:1 test, commit 09a693d) — tests/test_s24_s26_s27_items.py::test_item_a24_02_simulate_bounded_credit_consumption_and_failure_risk*
+- [x] A24.03 Measure real model, storage, execution, tool and time expenses
+  - *DONE (VM PG16 restart + 1:1 test, commit 09a693d) — tests/test_s24_s26_s27_items.py::test_item_a24_03_measure_real_model_storage_execution_tool_time_expenses*
+- [x] A24.04 Measure opportunity costs and observed return on investment
+  - *DONE (VM PG16 restart + 1:1 test, commit 09a693d) — tests/test_s24_s26_s27_items.py::test_item_a24_04_measure_opportunity_costs_and_observed_roi*
+- [x] A24.05 Assign governed department and employee budgets
+  - *DONE (VM PG16 restart + 1:1 test, commit 09a693d) — tests/test_s24_s26_s27_items.py::test_item_a24_05_assign_governed_department_employee_budgets*
+- [x] A24.06 Reconcile company budgets with actual invoices and revenue
+  - *DONE (VM PG16 restart + 1:1 test, commit 09a693d) — tests/test_s24_s26_s27_items.py::test_item_a24_06_reconcile_company_budgets_with_invoices_revenue*
+- [x] A24.07 Optimize for audited real-world cost and profit with controls
+  - *DONE (VM PG16 restart + 1:1 test, commit 09a693d) — tests/test_s24_s26_s27_items.py::test_item_a24_07_optimize_audited_real_world_cost_profit_controls*
 
 ### S25 — Internal Marketplace
 - [x] A25.01 Build service/library/dataset/research asset publishing catalog
@@ -493,34 +493,34 @@ Section 11 additional local-use acceptance, preserved:
   - *DONE* — SECTIONS21_27 acceptance
 
 ### S26 — Evolution Engine
-- [~] A26.01 Collect QA, failure, bottleneck and performance observations
-  - *PARTIAL* — SECTIONS24_26_27 measurement acceptance states PARTIAL
-- [~] A26.02 Measure prompt, architecture, workflow and department quality
-  - *PARTIAL* — SECTIONS24_26_27 measurement acceptance states PARTIAL
-- [~] A26.03 Propose bounded policy improvements with human review
-  - *PARTIAL* — SECTIONS24_26_27 measurement acceptance states PARTIAL
-- [~] A26.04 Compare controlled experiment baseline and candidate outcomes
-  - *PARTIAL* — SECTIONS24_26_27 measurement acceptance states PARTIAL
-- [~] A26.05 Audit approvals, rollbacks and promotion of changed policies
-  - *PARTIAL* — SECTIONS24_26_27 measurement acceptance states PARTIAL
-- [~] A26.06 Never allow uncontrolled self-modification or privilege escalation
-  - *PARTIAL* — SECTIONS24_26_27 measurement acceptance states PARTIAL
+- [x] A26.01 Collect QA, failure, bottleneck and performance observations
+  - *DONE (VM PG16 restart + 1:1 test, commit 09a693d) — tests/test_s24_s26_s27_items.py::test_item_a26_01_collect_qa_failure_bottleneck_performance_observations*
+- [x] A26.02 Measure prompt, architecture, workflow and department quality
+  - *DONE (VM PG16 restart + 1:1 test, commit 09a693d) — tests/test_s24_s26_s27_items.py::test_item_a26_02_measure_prompt_architecture_workflow_department_quality*
+- [x] A26.03 Propose bounded policy improvements with human review
+  - *DONE (VM PG16 restart + 1:1 test, commit 09a693d) — tests/test_s24_s26_s27_items.py::test_item_a26_03_propose_bounded_policy_improvements_human_review*
+- [x] A26.04 Compare controlled experiment baseline and candidate outcomes
+  - *DONE (VM PG16 restart + 1:1 test, commit 09a693d) — tests/test_s24_s26_s27_items.py::test_item_a26_04_compare_controlled_experiment_baseline_candidate_outcomes*
+- [x] A26.05 Audit approvals, rollbacks and promotion of changed policies
+  - *DONE (VM PG16 restart + 1:1 test, commit 09a693d) — tests/test_s24_s26_s27_items.py::test_item_a26_05_audit_approvals_rollbacks_promotion_changed_policies*
+- [x] A26.06 Never allow uncontrolled self-modification or privilege escalation
+  - *DONE (VM PG16 restart + 1:1 test, commit 09a693d) — tests/test_s24_s26_s27_items.py::test_item_a26_06_never_allow_uncontrolled_self_modification_privilege_escalation*
 
 ### S27 — Digital Twin
-- [~] A27.01 Capture current evidence snapshots for organizational comparison
-  - *PARTIAL* — SECTIONS24_26_27 measurement acceptance states PARTIAL
-- [~] A27.02 Run bounded what-if scenarios without applying policies
-  - *PARTIAL* — SECTIONS24_26_27 measurement acceptance states PARTIAL
-- [~] A27.03 Model projects, departments, employees, availability and deadlines
-  - *PARTIAL* — SECTIONS24_26_27 measurement acceptance states PARTIAL
-- [~] A27.04 Model hiring, layoffs, growth, market shocks, revenue and risk
-  - *PARTIAL* — SECTIONS24_26_27 measurement acceptance states PARTIAL
-- [~] A27.05 Calibrate predictions against observed outcomes and uncertainty
-  - *PARTIAL* — SECTIONS24_26_27 measurement acceptance states PARTIAL
-- [~] A27.06 Keep production/twin state synchronized with provenance
-  - *PARTIAL* — SECTIONS24_26_27 measurement acceptance states PARTIAL
-- [~] A27.07 Require human authorization before any real-world action
-  - *PARTIAL* — SECTIONS24_26_27 measurement acceptance states PARTIAL
+- [x] A27.01 Capture current evidence snapshots for organizational comparison
+  - *DONE (VM PG16 restart + 1:1 test, commit 09a693d) — tests/test_s24_s26_s27_items.py::test_item_a27_01_capture_current_evidence_snapshots_organizational_comparison*
+- [x] A27.02 Run bounded what-if scenarios without applying policies
+  - *DONE (VM PG16 restart + 1:1 test, commit 09a693d) — tests/test_s24_s26_s27_items.py::test_item_a27_02_run_bounded_what_if_scenarios_without_applying_policies*
+- [x] A27.03 Model projects, departments, employees, availability and deadlines
+  - *DONE (VM PG16 restart + 1:1 test, commit 09a693d) — tests/test_s24_s26_s27_items.py::test_item_a27_03_model_projects_departments_employees_availability_deadlines*
+- [x] A27.04 Model hiring, layoffs, growth, market shocks, revenue and risk
+  - *DONE (VM PG16 restart + 1:1 test, commit 09a693d) — tests/test_s24_s26_s27_items.py::test_item_a27_04_model_hiring_layoffs_growth_market_shocks_revenue_risk*
+- [x] A27.05 Calibrate predictions against observed outcomes and uncertainty
+  - *DONE (VM PG16 restart + 1:1 test, commit 09a693d) — tests/test_s24_s26_s27_items.py::test_item_a27_05_calibrate_predictions_against_observed_outcomes_uncertainty*
+- [x] A27.06 Keep production/twin state synchronized with provenance
+  - *DONE (VM PG16 restart + 1:1 test, commit 09a693d) — tests/test_s24_s26_s27_items.py::test_item_a27_06_keep_production_twin_state_synchronized_with_provenance*
+- [x] A27.07 Require human authorization before any real-world action
+  - *DONE (VM PG16 restart + 1:1 test, commit 09a693d) — tests/test_s24_s26_s27_items.py::test_item_a27_07_require_human_authorization_before_real_world_action*
 
 ### S28 — Architecture Differentiators
 - [x] A28.01 Compare architectural intent with CrewAI and AutoGen
