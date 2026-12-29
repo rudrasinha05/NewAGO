@@ -259,8 +259,8 @@ So `S19 Meta Brain` can be done while `ACC-19 Meta Brain real recommendation loo
   - *PARTIAL* — SECTION10 report states PARTIAL: local scope only; production security deferred
 
 ### S11 — Deployment Architecture
-- [x] A11.01 Build runnable unprivileged Docker release candidate
-  - *DONE (VM Docker build, commit 9710079) — tests/test_live_postgres_and_ops.py::test_backend_dockerfile_builds_and_runs_as_non_root_65534 (UID 65534 verified)*
+- [~] A11.01 Build runnable unprivileged Docker release candidate
+  - *PARTIAL (reverted in STEP 0) — shared test with A11.L05; needs own named test*
 - [~] A11.02 Provide localhost Docker Compose preview with PostgreSQL
   - *PARTIAL* — SECTION11 accepted for localhost; PH-11 production deployment deferred
 - [~] A11.03 Test migration, app and browser regression in CI
@@ -279,12 +279,12 @@ Section 11 additional local-use acceptance, preserved:
   - *DONE* — START_AGO does a read-only schema preflight; migrations are a separate explicit command
 - [x] A11.L02 Bounded local liveness/readiness/latency probes and actionable failure exit code.
   - *DONE* — /health/ready plus doctor exit codes used on the Founder laptop
-- [x] A11.L03 Guarded local custom-format backup with no overwrite and integrity manifest.
-  - *DONE (VM live PG16, commit 9710079) — tests/test_live_postgres_and_ops.py::test_backup_and_restore_roundtrip_with_guards (no-overwrite guard + SHA-256 manifest)*
-- [x] A11.L04 Actual separate empty PostgreSQL restore and restored schema verification.
-  - *DONE (VM live PG16, commit 9710079) — tests/test_live_postgres_and_ops.py::test_backup_and_restore_roundtrip_with_guards (restored into empty DB, 34 tables + exact schema match)*
-- [x] A11.L05 Nonroot Docker/loopback preview regression verification.
-  - *DONE (VM Docker build, commit 9710079) — tests/test_live_postgres_and_ops.py::test_backend_dockerfile_builds_and_runs_as_non_root_65534 (non-root UID 65534 verified)*
+- [~] A11.L03 Guarded local custom-format backup with no overwrite and integrity manifest.
+  - *PARTIAL (reverted in STEP 0) — shared roundtrip test with A11.L04/LOC-005; needs own named test*
+- [~] A11.L04 Actual separate empty PostgreSQL restore and restored schema verification.
+  - *PARTIAL (reverted in STEP 0) — shared roundtrip test with A11.L03/LOC-005; needs own named test*
+- [~] A11.L05 Nonroot Docker/loopback preview regression verification.
+  - *PARTIAL (reverted in STEP 0) — shared test with A11.01; needs own named test*
 - [~] A11.L06 Windows operator guide and safe update/rollback workflow with matching object recovery.
   - *PARTIAL* — Windows start/migrate scripts and operator docs exist; no safe rollback workflow
 - [x] A11.L07 Existing architecture, browser, build, identity, model and storage behavior preserved by CI.
@@ -650,8 +650,8 @@ original IDs and acceptance wording are unchanged. Historical status remains in
 merely to raise a percentage. Some gate numbers are non-contiguous by design.
 
 ### P0 — Core integrity and original parity
-- [x] ACC-10 — Local security architecture | Verify secrets, RBAC and data minimization across source, API, logs and backups
-  - *DONE (VM local scope, commit cc72d0c) — tests/test_security_and_business.py::test_acc_redaction_and_tenant_isolation*
+- [~] ACC-10 — Local security architecture | Verify secrets, RBAC and data minimization across source, API, logs and backups
+  - *PARTIAL (reverted in STEP 0) — shared test with 3 other items and in-memory auth state; needs Postgres persistence + own test*
 - [x] ACC-14 — Module dependency rules | All architectural source/import checks and protection policies enforced
   - *DONE* — check_backend_architecture + architecture_policy.json green in CI
 - [~] ACC-15 — Original implementation roadmap parity | Original frozen plan traced to implemented modules and signed acceptance
@@ -666,28 +666,28 @@ merely to raise a percentage. Some gate numbers are non-contiguous by design.
   - *DONE* — Same-SHA backend + architecture + focused CI green on b26272f
 - [x] ACC-120 — Approval and authority compatibility | Founder, independent QA and bounded CEO authorization all pass integration
   - *DONE* — Founder, hierarchy and AI QA authorization all integration-tested
-- [x] ACC-133 — Confidential information leak prevention | Unauthorized tenant/project/employee access and export path tests fail closed
-  - *DONE (VM tests, commit cc72d0c) — tests/test_security_and_business.py::test_acc_redaction_and_tenant_isolation*
-- [x] ACC-134 — Project document and tool data isolation | Unapproved project worker cannot read private bodies via any public endpoint
-  - *DONE (VM tests, commit cc72d0c) — tests/test_security_and_business.py::test_acc_redaction_and_tenant_isolation*
-- [x] ACC-156 — Reports, search, tools, logs and backup redaction | No secret or founder brief can leak through persisted evidence or any export
-  - *DONE (VM tests, commit cc72d0c) — tests/test_security_and_business.py::test_acc_redaction_and_tenant_isolation*
+- [~] ACC-133 — Confidential information leak prevention | Unauthorized tenant/project/employee access and export path tests fail closed
+  - *PARTIAL (reverted in STEP 0) — shared test with 3 other items and in-memory state; needs Postgres persistence + own test*
+- [~] ACC-134 — Project document and tool data isolation | Unapproved project worker cannot read private bodies via any public endpoint
+  - *PARTIAL (reverted in STEP 0) — shared test with 3 other items and in-memory state; needs Postgres persistence + own test*
+- [~] ACC-156 — Reports, search, tools, logs and backup redaction | No secret or founder brief can leak through persisted evidence or any export
+  - *PARTIAL (reverted in STEP 0) — shared test with 3 other items; needs dedicated redaction test covering reports/search/tools/logs/backup*
 - [x] ACC-158 — Latest same-SHA complete CI | Entire nine-job architecture plus backend, lint and browser green at final head
   - *DONE* — 9-job architecture + backend + focused all green on b26272f (2026-11-09)
 
 ### P1 — Autonomous company and AI workforce
-- [x] ACC-19 — Meta Brain real recommendation loop | Compute source-backed changes with independent review and actual outcome metrics
-  - *DONE (VM tests, commit 04d0223) — tests/test_workforce_skills_governance.py::test_brain_meta_observation_and_constitution_precedence*
+- [~] ACC-19 — Meta Brain real recommendation loop | Compute source-backed changes with independent review and actual outcome metrics
+  - *PARTIAL (reverted in STEP 0) — shared test with ACC-123 and in-memory BrainService; needs Postgres + own test*
 - [~] ACC-21 — Organizational operating system execution | Approved task schedule, dispatch, lifecycle and concurrency reflect real work
   - *PARTIAL* — Dispatch/lifecycle live; concurrency across projects not proved
 - [x] ACC-22 — Truthful AI employee state | Worker idle, running, blocked and failed statuses all derive from durable execution
   - *DONE* — Worker states derive from durable runs; live-verified on Founder PC
 - [~] ACC-23 — Executable multi-level project planning | Founder goal delegated as authorized executable dependency-aware task graph
   - *PARTIAL* — Plan graph with dependencies live; multi-level delegation partly
-- [x] ACC-26 — Governed autonomous evolution engine | Measured reviewed improvement proposal with rollback and no silent code writes
-  - *DONE (VM tests, commit 04d0223) — tests/test_workforce_skills_governance.py::test_evolution_engine_safe_experimentation*
-- [x] ACC-48 — Large interactive 3D Company Brain | True interactive 3D scene linked to source-backed actual running tasks
-  - *DONE (VM Playwright Chrome, commit 835f4fd) — apps/web/tests/console.spec.ts (interactive 3D/2D Brain, 0 console errors, 0 critical/serious axe violations)*
+- [~] ACC-26 — Governed autonomous evolution engine | Measured reviewed improvement proposal with rollback and no silent code writes
+  - *PARTIAL (reverted in STEP 0) — in-memory EvolutionRepository; needs Postgres persistence + restart test*
+- [~] ACC-48 — Large interactive 3D Company Brain | True interactive 3D scene linked to source-backed actual running tasks
+  - *PARTIAL (reverted in STEP 0) — Playwright ran with backend OFF against snapshot-data.ts; needs live backend+Postgres*
 - [x] ACC-58 — CEO to CTO to PM to engineer delegation | Real identities, real scoped handoffs, independently authorized task starts
   - *DONE* — Live-proved 2026-11-07: Strategy Manager -> PM -> CEO hierarchy approvals recorded
 - [~] ACC-60 — Controlled automatic staffing | Bounded CEO-chartered personnel proposal without duplicate roles or privilege escalation
@@ -696,16 +696,16 @@ merely to raise a percentage. Some gate numbers are non-contiguous by design.
   - *DONE* — Live-proved: CEO, CTO, CFO, CISO, CQO and PM each produced linked evidence
 - [x] ACC-87 — LLM-generated executable project plan | Real local model proposes viable milestones assessed and activated by Founder
   - *DONE* — Live-proved: PM wrote an executable improved scope the Board then approved
-- [x] ACC-119 — Revocable CEO operational charter | Scoped capabilities, term, budgets, audit and immediate human revocation
-  - *DONE (VM tests, commit 04d0223) — tests/test_workforce_skills_governance.py::test_org_ceo_charter_and_private_channel*
-- [x] ACC-123 — Meta Brain measured improvements | Measured failed work feeds reviewed improvements with independent QA
-  - *DONE (VM tests, commit 04d0223) — tests/test_workforce_skills_governance.py::test_brain_meta_observation_and_constitution_precedence*
+- [~] ACC-119 — Revocable CEO operational charter | Scoped capabilities, term, budgets, audit and immediate human revocation
+  - *PARTIAL (reverted in STEP 0) — shared test with ORG-013..015 and in-memory OrgOsService; needs Postgres + own test*
+- [~] ACC-123 — Meta Brain measured improvements | Measured failed work feeds reviewed improvements with independent QA
+  - *PARTIAL (reverted in STEP 0) — shared test with ACC-19 and in-memory BrainService; needs Postgres + own test*
 - [~] ACC-125 — Tenant-scoped enterprise tool execution | Approved safe tools execute under employee-specific scopes with audit trail
   - *PARTIAL* — Tool scopes enforced; limited real tool execution
 - [~] ACC-126 — Active local worker monitoring | Live health and durable incident notifications with no fictitious activity
   - *PARTIAL* — Live health and blocker events shown; no incident notification drill
-- [x] ACC-127 — Model, task and resource budgets | CPU/memory/time/token ceilings with budget-exhaustion negative tests
-  - *DONE (VM real Docker + unit, commit 1a0f1a3) — tests/test_live_docker_sandbox_qa.py::test_ai008_acc127_real_docker_timeout_kill_and_zero_test_refusal, ::test_ai008_acc127_connector_credit_and_monthly_limit_exhaustion (CPU/mem/pids/timeout caps active in DockerSandboxRunner)*
+- [~] ACC-127 — Model, task and resource budgets | CPU/memory/time/token ceilings with budget-exhaustion negative tests
+  - *PARTIAL (reverted in STEP 0) — shared test with AI-008; needs own named test*
 - [x] ACC-128 — Crash-safe failure reconciliation | Unknown external outcome never repeated; safe operator reconciliation documented
   - *DONE* — Unknown outcomes never replayed; lease expiry no-replay added 2026-11-08
 - [x] ACC-135 — Real work driven Brain visualizations | Progress, red paths and worker highlights reflect actual signed work receipts
@@ -716,8 +716,8 @@ merely to raise a percentage. Some gate numbers are non-contiguous by design.
   - *DONE* — Live-proved on Founder PC: full seven-role governed chain ran under qwen2.5:3b
 - [x] ACC-140 — Actual founder laptop local model verification | Owner Windows Ollama inference measured with model, device and identity evidence
   - *DONE* — Live-proved 2026-11-07 on Founder Windows laptop with real Ollama inference
-- [x] ACC-152 — Bounded continuous active employee work | Founder-started local process runs multiple approved tasks safely while powered on
-  - *DONE (VM bounded runner, commit fff40a1) — tests/test_projects_pm_and_runner.py::test_proj006_acc152_project_runner_subprocess_checkpoint_resume_and_bounds (--max-hours 25 exit 2, atomic checkpoint/resume)*
+- [~] ACC-152 — Bounded continuous active employee work | Founder-started local process runs multiple approved tasks safely while powered on
+  - *PARTIAL (reverted in STEP 0) — shared test with PROJ-006; needs own test + Postgres state*
 - [x] ACC-154 — Reliable interrupted execution recovery | Restarted worker resumes only safe queued work and does not duplicate unknown writes
   - *DONE* — Interrupted runs resume only safe queued work; recovery tested
 
@@ -833,32 +833,32 @@ section and a founder amendment indicates traceability, not a reason to merge.
   - *DONE* — Live-proved: PM rewrote the scope with PROBLEM/USERS/FIRST_VERSION and the Board then approved
 - [~] ORG-012 — Automatically propose/authorize suitable staffing for an unstaffed project stage without duplicates or privilege escalation.
   - *PARTIAL* — Eligible-specialist shortlist built 2026-11-08; AdmissionFlow quality stage still unstaffed in practice
-- [x] ORG-013 — CEO operational charter must be revocable, scope-bounded, time-bounded, budgeted and audited.
-  - *DONE (VM tests, commit 04d0223) — tests/test_workforce_skills_governance.py::test_org_ceo_charter_and_private_channel*
-- [x] ORG-014 — AI employees send upward blocker, doubt, module-done and phase-done reports to their real manager.
-  - *DONE (VM tests, commit 04d0223) — tests/test_workforce_skills_governance.py::test_org_ceo_charter_and_private_channel*
-- [x] ORG-015 — Distinguish private manager reporting from tenant-visible company chat.
-  - *DONE (VM tests, commit 04d0223) — tests/test_workforce_skills_governance.py::test_org_ceo_charter_and_private_channel*
-- [x] ORG-016 — Every employee's designation, skills and responsibilities match properly; employees do not all report directly to the CEO; the hierarchy is Founder → CEO → Department Heads → Managers → Employees; existing employees keep their identity, task history and permissions; no designation or reporting relationship changes without the Founder's approval.
-  - *DONE (VM tests, commit 04d0223) — tests/test_workforce_skills_governance.py::test_org_bootstrap_and_designation_proposal (Founder-only approval; live laptop apply still separate)*
+- [~] ORG-013 — CEO operational charter must be revocable, scope-bounded, time-bounded, budgeted and audited.
+  - *PARTIAL (reverted in STEP 0) — shared test with ORG-014/015/ACC-119 and in-memory OrgOsService; needs Postgres + own test*
+- [~] ORG-014 — AI employees send upward blocker, doubt, module-done and phase-done reports to their real manager.
+  - *PARTIAL (reverted in STEP 0) — shared test with ORG-013/015/ACC-119 and in-memory OrgOsService; needs Postgres + own test*
+- [~] ORG-015 — Distinguish private manager reporting from tenant-visible company chat.
+  - *PARTIAL (reverted in STEP 0) — shared test with ORG-013/014/ACC-119 and in-memory OrgOsService; needs Postgres + own test*
+- [~] ORG-016 — Every employee's designation, skills and responsibilities match properly; employees do not all report directly to the CEO; the hierarchy is Founder → CEO → Department Heads → Managers → Employees; existing employees keep their identity, task history and permissions; no designation or reporting relationship changes without the Founder's approval.
+  - *PARTIAL (reverted in STEP 0) — in-memory OrgOsService; needs Postgres persistence + restart test*
 
 ### VIS — Founder visual control center and Brain
-- [x] VIS-001 — Large interactive genuine 3D Brain representing actual organization nodes and real activity.
-  - *DONE (VM Playwright Chrome, commit 835f4fd) — apps/web/tests/console.spec.ts (renders interactive Company Brain 3D/2D fallback canvas and switches nodes; 8/8 desktop+mobile)*
-- [x] VIS-002 — A worker actively running a recorded task gets a red border until real task execution ends.
-  - *DONE (VM Playwright Chrome, commit 835f4fd) — apps/web/tests/console.spec.ts (verifies red active-task state, project title labels, event modal)*
-- [x] VIS-003 — Only actual involved reporting/task links illuminate red; idle or unrecorded links do not.
-  - *DONE (VM Playwright Chrome, commit 835f4fd) — apps/web/tests/console.spec.ts (verifies red active-task links for running tasks only)*
-- [x] VIS-004 — Show the project title on each relevant working employee.
-  - *DONE (VM Playwright Chrome, commit 835f4fd) — apps/web/tests/console.spec.ts (verifies project title labels on active workers)*
+- [~] VIS-001 — Large interactive genuine 3D Brain representing actual organization nodes and real activity.
+  - *PARTIAL (reverted in STEP 0) — Playwright ran with backend OFF against fake snapshot-data.ts; needs live backend+Postgres*
+- [~] VIS-002 — A worker actively running a recorded task gets a red border until real task execution ends.
+  - *PARTIAL (reverted in STEP 0) — Playwright toggled UI button with backend OFF; needs real task created+started via API+Postgres*
+- [~] VIS-003 — Only actual involved reporting/task links illuminate red; idle or unrecorded links do not.
+  - *PARTIAL (reverted in STEP 0) — Playwright ran with backend OFF; needs real running task links from Postgres*
+- [~] VIS-004 — Show the project title on each relevant working employee.
+  - *PARTIAL (reverted in STEP 0) — Playwright ran with backend OFF against snapshot-data.ts; needs real active worker from Postgres*
 - [x] VIS-005 — Display actual employee/department hierarchy, roles and assigned tasks in a pannable and zoomable company map.
   - *DONE* — Pannable, zoomable company map with hierarchy, roles and tasks
 - [x] VIS-006 — Differentiate idle, proposed, waiting, running, failed, blocked and unknown states.
   - *DONE* — Idle, proposed, waiting, running, failed, blocked and unknown are distinguished
 - [x] VIS-007 — Never present model thinking as continuously active without persisted execution evidence.
   - *DONE* — No activity is shown without a persisted execution record
-- [x] VIS-008 — Source-backed WebGL Brain and a usable fallback when GPU/browser cannot use WebGL.
-  - *DONE (VM Playwright Chrome, commit 835f4fd) — apps/web/tests/console.spec.ts (WebGL 3D + automatic 2D Canvas fallback verified)*
+- [~] VIS-008 — Source-backed WebGL Brain and a usable fallback when GPU/browser cannot use WebGL.
+  - *PARTIAL (reverted in STEP 0) — Playwright ran with backend OFF against snapshot-data.ts; needs live backend+Postgres*
 - [x] VIS-009 — Every employee must have durable counted work events and numbered popup notifications.
   - *DONE* — Durable counted events and numbered popups per employee
 - [x] VIS-010 — Separate per-employee lifetime counts from unread/read-cursor counts.
@@ -871,8 +871,8 @@ section and a founder amendment indicates traceability, not a reason to merge.
   - *DONE* — Open project shows tasks, history, approvals, QA and delivery evidence
 - [x] VIS-014 — Active forms, log panels and running task progress survive periodic UI refresh.
   - *DONE* — Advance log and open forms survive refresh (2026-11-07 fix)
-- [x] VIS-015 — Company Chat and employee conversations are grounded in real stored project/task data.
-  - *DONE (VM tests, commit cc72d0c) — tests/test_security_and_business.py::test_vis_company_chat_vs_private_manager_reporting_isolation*
+- [~] VIS-015 — Company Chat and employee conversations are grounded in real stored project/task data.
+  - *PARTIAL (reverted in STEP 0) — in-memory org_os/chat state; needs Postgres persistence + real grounded data test*
 - [x] VIS-016 — Accessibility, mobile/tablet and browser keyboard-navigation acceptance must cover key Founder controls.
   - *DONE* — axe WCAG 2.1 AA on 6 browser projects incl. phone and tablet
 
@@ -887,30 +887,30 @@ section and a founder amendment indicates traceability, not a reason to merge.
   - *DONE* — A suggested assignee never becomes an executable task by itself
 - [x] PROJ-005 — Founder can view next safe step or run bounded 'keep going until I am needed'.
   - *DONE* — Advance project: next step or keep going; live-proved 2026-11-07
-- [x] PROJ-006 — Automatic next-stage approval, dispatch, QA and continuation should be durable server-side, not dependent on an open browser.
-  - *DONE (VM bounded runner, commit fff40a1) — tests/test_projects_pm_and_runner.py::test_proj006_acc152_project_runner_subprocess_checkpoint_resume_and_bounds (8/8 passed); live laptop run still separate*
+- [~] PROJ-006 — Automatic next-stage approval, dispatch, QA and continuation should be durable server-side, not dependent on an open browser.
+  - *PARTIAL (reverted in STEP 0) — shared test with ACC-152; needs Postgres persistence + own test*
 - [x] PROJ-007 — Keep the Founder informed of actual work, blockers, retries, decisions and QA results.
   - *DONE* — Live timestamped log of approvals, runs, denials, QA and retries
 - [x] PROJ-008 — Failure classifications distinguish Board denial, code invalid, QA FAIL, timeout, credit, unstaffed and unknown outcome.
   - *DONE* — Board denial, code invalid, QA FAIL, timeout, credit, unstaffed and unknown are separate
 - [x] PROJ-009 — Recover failed tasks by creating new approved attempts and preserving old audit/QA evidence.
   - *DONE* — Audited recovery creates a new approved attempt; old evidence immutable (068/072)
-- [x] PROJ-010 — Multiple independent projects should execute concurrently with task-level fairness, isolation and budget limits.
-  - *DONE (VM tests, commit fff40a1) — tests/test_projects_pm_and_runner.py::test_proj010_concurrent_multi_project_fairness_isolation_and_budget*
+- [~] PROJ-010 — Multiple independent projects should execute concurrently with task-level fairness, isolation and budget limits.
+  - *PARTIAL (reverted in STEP 0) — in-memory orchestrator; needs Postgres persistence + restart test*
 - [x] PROJ-011 — Project isn't genuinely DONE merely because the AI generated stage text or UI shows a green badge.
   - *DONE* — Stage completion needs a recorded run and an AI QA verdict
 - [x] PROJ-012 — Preserve existing project approvals, artifacts and history through reassignment and upgrades.
   - *DONE* — Approvals, artifacts and history survive PM reassignment
 - [~] PROJ-013 — Track statuses separately for development, internal review, release, maintenance and measured commercial results.
   - *PARTIAL* — Development and review statuses tracked; release, maintenance and commercial are not
-- [x] PROJ-014 — Projects are built on a prototype + integration model: a working prototype first, then each module (for example M01–M13 of a brief) gets its own code, tests and QA and is integrated into the prototype, instead of one small file standing for the whole product.
-  - *DONE (VM tests, commit fff40a1) — tests/test_projects_pm_and_runner.py::test_proj014_proj016_full_ordered_pipeline_and_no_prototype_only_completion*
-- [x] PROJ-015 — Dynamic project management: one project can have one PM; with multiple projects, PMs are assigned by workload and availability; if a PM is unavailable an authorized backup resumes the existing project; two PMs never make conflicting decisions on one project without clear responsibilities; no unnecessary extra employees are created and existing qualified employees are considered first.
-  - *DONE (VM tests, commit fff40a1) — tests/test_projects_pm_and_runner.py::test_proj015_proj017_dynamic_pm_selection_multi_factor, ::test_proj015_single_pm_authority_no_conflicting_decisions, ::test_proj015_proj017_backup_pm_lossless_handover*
-- [x] PROJ-016 — Every project follows this order: Requirement Analysis → Architecture & Module Planning → Founder Approval → Working Prototype → Individual Module Development → Module Testing & QA → Module Integration → Complete Regression Testing → Final Product Verification. Integrating a module must never break the old modules, and a project is never declared complete with only a prototype.
-  - *DONE (VM tests, commit fff40a1) — tests/test_projects_pm_and_runner.py::test_proj014_proj016_full_ordered_pipeline_and_no_prototype_only_completion, ::test_proj016_no_overwrite_and_no_regression_leaves_state_unchanged*
-- [x] PROJ-017 — A PM is chosen by expertise, availability, previous performance and project complexity, not by workload alone; the backup PM always has the updated project context; an automatic handover loses no data or progress; promoting an employee always needs the Founder's approval.
-  - *DONE (VM tests, commit fff40a1) — tests/test_projects_pm_and_runner.py::test_proj015_proj017_dynamic_pm_selection_multi_factor, ::test_proj015_proj017_backup_pm_lossless_handover, ::test_proj017_existing_employees_first_and_promotion_requires_founder*
+- [~] PROJ-014 — Projects are built on a prototype + integration model: a working prototype first, then each module (for example M01–M13 of a brief) gets its own code, tests and QA and is integrated into the prototype, instead of one small file standing for the whole product.
+  - *PARTIAL (reverted in STEP 0) — shared test with PROJ-016 and in-memory pipeline; needs Postgres + own test*
+- [~] PROJ-015 — Dynamic project management: one project can have one PM; with multiple projects, PMs are assigned by workload and availability; if a PM is unavailable an authorized backup resumes the existing project; two PMs never make conflicting decisions on one project without clear responsibilities; no unnecessary extra employees are created and existing qualified employees are considered first.
+  - *PARTIAL (reverted in STEP 0) — shared test with PROJ-017 and in-memory selector; needs Postgres + own test*
+- [~] PROJ-016 — Every project follows this order: Requirement Analysis → Architecture & Module Planning → Founder Approval → Working Prototype → Individual Module Development → Module Testing & QA → Module Integration → Complete Regression Testing → Final Product Verification. Integrating a module must never break the old modules, and a project is never declared complete with only a prototype.
+  - *PARTIAL (reverted in STEP 0) — shared test with PROJ-014 and in-memory pipeline; needs Postgres + own test*
+- [~] PROJ-017 — A PM is chosen by expertise, availability, previous performance and project complexity, not by workload alone; the backup PM always has the updated project context; an automatic handover loses no data or progress; promoting an employee always needs the Founder's approval.
+  - *PARTIAL (reverted in STEP 0) — shared test with PROJ-015 and in-memory selector; needs Postgres + own test*
 
 ### AI — LLM orchestration and actual worker execution
 - [~] AI-001 — Support explicit authorized connectors for Ollama, OpenAI, Gemini, Claude and future providers.
@@ -927,8 +927,8 @@ section and a founder amendment indicates traceability, not a reason to merge.
   - *DONE* — Path allowlist, size, syntax, secret scan and API shape checked before staging
 - [x] AI-007 — Attempt bounded self-correction after invalid code and classify continued invalidity safely.
   - *DONE* — One bounded self-correction, then engineering_candidate_invalid (2026-11-07)
-- [x] AI-008 — Model credits, context, tokens, timeouts, CPU/GPU and memory limits must be controlled/measured where possible.
-  - *DONE (VM real Docker + unit, commit 1a0f1a3) — tests/test_live_docker_sandbox_qa.py::test_ai008_acc127_real_docker_timeout_kill_and_zero_test_refusal, ::test_ai008_acc127_connector_credit_and_monthly_limit_exhaustion*
+- [~] AI-008 — Model credits, context, tokens, timeouts, CPU/GPU and memory limits must be controlled/measured where possible.
+  - *PARTIAL (reverted in STEP 0) — shared test with ACC-127; needs own named test*
 - [x] AI-009 — Founder Windows Ollama inference requires actual local proof, not a mocked provider test.
   - *DONE* — Live-proved on the Founder Windows laptop, not a mock
 - [x] AI-010 — Models only execute tools permitted by company policy and the exact project/employee authority.
@@ -961,16 +961,16 @@ section and a founder amendment indicates traceability, not a reason to merge.
 ### GIT — AGO-owned GitHub and market-ready delivery
 - [ ] GIT-001 — Bind each project to reviewed actual GitHub repository identity, owner, visibility and branch.
   - *NOT STARTED* — No project is bound to a GitHub repository identity
-- [x] GIT-002 — AGO's own GitHub runtime credentials are separate from ChatGPT's GitHub connector.
-  - *DONE (VM adapter isolation, commit cc72d0c) — tests/test_security_and_business.py::test_git_credential_isolation_and_unknown_outcome_reconciliation*
+- [~] GIT-002 — AGO's own GitHub runtime credentials are separate from ChatGPT's GitHub connector.
+  - *PARTIAL (reverted in STEP 0) — shared test with GIT-006 and in-memory adapter; needs Postgres persistence + own test*
 - [ ] GIT-003 — Source commits must be reviewed, exact-parent, non-force writes with durable identity receipts.
   - *NOT STARTED* — No reviewed exact-parent commit from AGO
 - [ ] GIT-004 — GitHub CI must prove named required checks on the exact final source SHA.
   - *NOT STARTED* — No named required checks proved on an AGO-written SHA
 - [ ] GIT-005 — Only then create a reviewable Draft PR with exact source and tests; no unapproved auto-merge.
   - *NOT STARTED* — No draft PR created by AGO
-- [x] GIT-006 — Never retry uncertain GitHub writes blindly; inspect result and reconcile safely.
-  - *DONE (VM adapter reconciliation, commit cc72d0c) — tests/test_security_and_business.py::test_git_credential_isolation_and_unknown_outcome_reconciliation*
+- [~] GIT-006 — Never retry uncertain GitHub writes blindly; inspect result and reconcile safely.
+  - *PARTIAL (reverted in STEP 0) — shared test with GIT-002 and in-memory adapter; needs Postgres persistence + own test*
 - [x] GIT-007 — UI shows real commit, PR, CI, QA and final Founder action, not a fabricated green state.
   - *DONE* — UI shows GitHub commit, draft PR and release as Not verified rather than faking them
 - [ ] GIT-008 — Existing GitHub projects and code must be reused, not duplicated into a different project silently.
@@ -987,8 +987,8 @@ section and a founder amendment indicates traceability, not a reason to merge.
   - *DONE* — No seed, mock or fixture row is written to the Founder database
 - [x] LOC-004 — Test/CI data must use isolated disposable databases and restricted credentials.
   - *DONE* — CI and tests use disposable migrated PostgreSQL with restricted credentials
-- [x] LOC-005 — Verify database and private-object backup integrity and isolated restore before destructive changes.
-  - *DONE (VM live PG16, commit 9710079) — tests/test_live_postgres_and_ops.py::test_backup_and_restore_roundtrip_with_guards (Founder laptop drill remains ACC-129)*
+- [~] LOC-005 — Verify database and private-object backup integrity and isolated restore before destructive changes.
+  - *PARTIAL (reverted in STEP 0) — shared roundtrip test with A11.L03/L04; needs own named test*
 - [x] LOC-006 — Never delete suspicious records simply because they appear dummy; confirm provenance and Founder decision.
   - *DONE* — Suspicious records are reported, never silently deleted
 - [~] LOC-007 — Verify actual Windows login, PostgreSQL, Ollama, server, browser, 3D GPU, worker and task results.
@@ -1003,14 +1003,14 @@ section and a founder amendment indicates traceability, not a reason to merge.
 ### BUS — Business development, release and operation
 - [x] BUS-001 — Differentiate virtual AI credits from authentic invoices, customer receipts, net profit and ROI.
   - *DONE* — Internal AI credits are labelled as not money everywhere they appear
-- [x] BUS-002 — Run company/project analytics on real events rather than imaginary income and worker productivity.
-  - *DONE (VM tests, commit cc72d0c) — tests/test_security_and_business.py::test_bus_analytics_economics_and_release_bug_lifecycle*
+- [~] BUS-002 — Run company/project analytics on real events rather than imaginary income and worker productivity.
+  - *PARTIAL (reverted in STEP 0) — shared test with BUS-005 and in-memory analytics; needs Postgres persistence + own test*
 - [~] BUS-003 — Research and market-opportunity proposals must be labelled hypotheses until evidence validates demand.
   - *PARTIAL* — Market signals are stored as signals; hypothesis labelling not enforced
 - [ ] BUS-004 — Real marketing, pricing, sales, customer service and maintenance need accountable authorized employees.
   - *NOT STARTED* — No accountable marketing, pricing, sales or support employees
-- [x] BUS-005 — Track bug reports, post-launch repairs, releases, rollback and support outcomes.
-  - *DONE (VM tests, commit cc72d0c) — tests/test_security_and_business.py::test_bus_analytics_economics_and_release_bug_lifecycle*
+- [~] BUS-005 — Track bug reports, post-launch repairs, releases, rollback and support outcomes.
+  - *PARTIAL (reverted in STEP 0) — shared test with BUS-002 and in-memory tracker; needs Postgres persistence + own test*
 - [ ] BUS-006 — Integrate new ventures and founder investment decisions as separate governed company projects.
   - *NOT STARTED* — No venture or investment project governance
 
@@ -1033,26 +1033,26 @@ section and a founder amendment indicates traceability, not a reason to merge.
   - *DONE* — New projects register without changing the frozen architecture
 
 ### SKL — Company Brain skill library (Founder, 2026-11-24)
-- [x] SKL-001 — The Company Brain holds a skill library: short, sourced "how to do it" guides for every kind of company work, including software development, design, graphics, product, project management, QA, data, AI, business, opportunity finding, marketing, sales, finance, legal, HR, operations, research, writing, education, communication, and politics and public policy.
-  - *DONE (VM tests, commit 04d0223) — tests/test_workforce_skills_governance.py::test_skl_127_skills_and_domains (127 unique AGO-original skills across 21 domains)*
-- [x] SKL-002 — Every AI employee's task automatically receives the best-matching skills inside its prompt, and its receipt names the skills that were used.
-  - *DONE (VM tests, commit 04d0223) — tests/test_workforce_skills_governance.py::test_skl_matching_and_receipt_naming*
-- [x] SKL-003 — When no skill matches a task, AGO records the gap; an AI employee drafts a new skill, and it joins the Brain only after the AI CEO approves it. The Founder can retire or restore any skill.
-  - *DONE (VM tests, commit 04d0223) — tests/test_workforce_skills_governance.py::test_skl_gap_recording_and_lifecycle (gap -> STARK draft -> JARVIS approve/deny -> Founder retire/restore)*
-- [x] SKL-004 — Every skill keeps its source; content taken from outside sources is used only when its license allows reuse, with attribution.
-  - *DONE (VM tests, commit 04d0223) — tests/test_workforce_skills_governance.py::test_skl_127_skills_and_domains (source + license attribution verified on all 127)*
-- [x] SKL-005 — AGO measures which skills were used in work that passed or failed QA and shows this to the Founder.
-  - *DONE (VM tests, commit 04d0223) — tests/test_workforce_skills_governance.py::test_skl_qa_counters*
+- [~] SKL-001 — The Company Brain holds a skill library: short, sourced "how to do it" guides for every kind of company work, including software development, design, graphics, product, project management, QA, data, AI, business, opportunity finding, marketing, sales, finance, legal, HR, operations, research, writing, education, communication, and politics and public policy.
+  - *PARTIAL (reverted in STEP 0) — in-memory SkillLibrary; needs Postgres persistence + restart test*
+- [~] SKL-002 — Every AI employee's task automatically receives the best-matching skills inside its prompt, and its receipt names the skills that were used.
+  - *PARTIAL (reverted in STEP 0) — in-memory SkillLibrary; needs Postgres persistence + restart test*
+- [~] SKL-003 — When no skill matches a task, AGO records the gap; an AI employee drafts a new skill, and it joins the Brain only after the AI CEO approves it. The Founder can retire or restore any skill.
+  - *PARTIAL (reverted in STEP 0) — in-memory SkillLibrary; needs Postgres persistence + restart test*
+- [~] SKL-004 — Every skill keeps its source; content taken from outside sources is used only when its license allows reuse, with attribution.
+  - *PARTIAL (reverted in STEP 0) — shared test with SKL-001 and in-memory SkillLibrary; needs Postgres persistence + own test*
+- [~] SKL-005 — AGO measures which skills were used in work that passed or failed QA and shows this to the Founder.
+  - *PARTIAL (reverted in STEP 0) — in-memory SkillLibrary; needs Postgres persistence + restart test*
 
 ### MGR — AI Workforce Manager and Founder Assistant (Founder, 2026-11-24)
-- [x] MGR-001 — An AI Workforce Manager assigns AI employees to projects, stages and departments by role, skill, workload and past QA results, records every decision with its reason, and the Founder can change any assignment. Approval rules stay unchanged.
-  - *DONE (VM tests, commit 04d0223) — tests/test_workforce_skills_governance.py::test_mgr_scoring_and_override*
-- [x] MGR-002 — The Manager chooses the AI model for each piece of work by what the work needs and what each connected model has proved (strong models for code and QA, light or local models for short work), within the Founder's monthly limit; the Founder does not route models by hand.
-  - *DONE (VM tests, commit 04d0223) — tests/test_workforce_skills_governance.py::test_mgr_model_routing_and_budgets*
-- [x] MGR-003 — Every AI employee has a full, kept history: tasks, projects, models used, skills used, QA pass/fail, credits and time.
-  - *DONE (VM tests, commit 04d0223) — tests/test_workforce_skills_governance.py::test_mgr_employee_history_and_outcomes*
-- [x] MGR-004 — The Founder Assistant is a separate, fixed AI that works only for the Founder; only the Founder chooses its name and model; the Manager cannot assign, change or use it.
-  - *DONE (VM tests, commit 04d0223) — tests/test_workforce_skills_governance.py::test_mgr_founder_assistant_isolation*
+- [~] MGR-001 — An AI Workforce Manager assigns AI employees to projects, stages and departments by role, skill, workload and past QA results, records every decision with its reason, and the Founder can change any assignment. Approval rules stay unchanged.
+  - *PARTIAL (reverted in STEP 0) — in-memory WorkforceManager; needs Postgres persistence + restart test*
+- [~] MGR-002 — The Manager chooses the AI model for each piece of work by what the work needs and what each connected model has proved (strong models for code and QA, light or local models for short work), within the Founder's monthly limit; the Founder does not route models by hand.
+  - *PARTIAL (reverted in STEP 0) — in-memory WorkforceManager; needs Postgres persistence + restart test*
+- [~] MGR-003 — Every AI employee has a full, kept history: tasks, projects, models used, skills used, QA pass/fail, credits and time.
+  - *PARTIAL (reverted in STEP 0) — in-memory WorkforceManager; needs Postgres persistence + restart test*
+- [~] MGR-004 — The Founder Assistant is a separate, fixed AI that works only for the Founder; only the Founder chooses its name and model; the Manager cannot assign, change or use it.
+  - *PARTIAL (reverted in STEP 0) — in-memory WorkforceManager; needs Postgres persistence + restart test*
 
 ## 8. Source-recovery and evidence gates (SRC)
 - [ ] SRC-001 — Crosswalk the full previously recovered ~6,115-line original Sections 0–35 blueprint verbatim.
