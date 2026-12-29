@@ -23,7 +23,6 @@ from ago.projects import (
     ProjectOrchestrator,
     ProjectRunStatus,
     PromotionApprovalRequiredError,
-    PrototypeIntegrationPipeline,
     STAGE_ORDER,
     SandboxPortOutcome,
     StageName,

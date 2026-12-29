@@ -70,13 +70,11 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: "npm"
-          cache-dependency-path: apps/web/package-lock.json
 
       - name: Install Dependencies & Build Web App
         working-directory: apps/web
         run: |
-          npm ci
+          npm install
           npm run typecheck
           npm run build
 
@@ -90,12 +88,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: "npm"
-          cache-dependency-path: apps/web/package-lock.json
 
       - name: Install Dependencies
         working-directory: apps/web
-        run: npm ci
+        run: npm install
 
       - name: Install Playwright Browsers
         working-directory: apps/web
