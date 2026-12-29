@@ -17,7 +17,10 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from ago.db import pg_store
 from ago.domain import BusinessRuleViolation, TenantIsolationViolation
+
+_MODULE = "memory"
 
 
 def _now_iso() -> str:
@@ -91,34 +94,48 @@ class MemoryAuditEntry(BaseModel):
     timestamp: str = Field(default_factory=_now_iso)
 
 
+def _fetch_any_tenant(record_kind: str, record_id: str) -> dict[str, Any] | None:
+    row = pg_store.fetch_one(
+        "SELECT payload FROM module_records WHERE module_name = %s AND record_kind = %s AND record_id = %s LIMIT 1",
+        (_MODULE, record_kind, str(record_id)),
+    )
+    return dict(row["payload"]) if row else None
+
+
 class MemoryRepository:
-    """Thread-safe tenant-scoped hierarchical memory store."""
+    """Thread-safe tenant-scoped hierarchical memory store (PostgreSQL-backed)."""
 
     def __init__(self) -> None:
         self._lock = threading.RLock()
-        self._items: dict[str, MemoryItem] = {}
-        self._audit: list[MemoryAuditEntry] = []
 
     def _assert_tenant(self, entity_tenant: str, tenant_id: str, label: str) -> None:
         if entity_tenant != tenant_id:
             raise TenantIsolationViolation(f"Cross-tenant access denied for {label}")
 
+    def _get_memory_raw(self, tenant_id: str, memory_id: str) -> MemoryItem:
+        data = pg_store.get_record(tenant_id, _MODULE, "memory", memory_id)
+        if data is None:
+            other = _fetch_any_tenant("memory", memory_id)
+            if other is not None:
+                self._assert_tenant(other.get("tenant_id", ""), tenant_id, memory_id)
+            raise BusinessRuleViolation(f"Memory '{memory_id}' not found")
+        return MemoryItem.model_validate(data)
+
     def _log(self, tenant_id: str, memory_id: str, action: str, actor_id: str, details: dict[str, Any]) -> None:
-        self._audit.append(
-            MemoryAuditEntry(
-                tenant_id=tenant_id,
-                memory_id=memory_id,
-                action=action,
-                actor_id=actor_id,
-                details=details,
-            )
+        entry = MemoryAuditEntry(
+            tenant_id=tenant_id,
+            memory_id=memory_id,
+            action=action,
+            actor_id=actor_id,
+            details=details,
         )
+        pg_store.upsert_record(tenant_id, _MODULE, "audit", entry.audit_id, entry.model_dump(mode="json"))
 
     def add(self, item: MemoryItem, actor_id: str = "system") -> MemoryItem:
         with self._lock:
             if item.embedding is None:
                 item.embedding = _embed_text(item.content)
-            self._items[item.memory_id] = item
+            pg_store.upsert_record(item.tenant_id, _MODULE, "memory", item.memory_id, item.model_dump(mode="json"))
             self._log(
                 item.tenant_id,
                 item.memory_id,
@@ -141,7 +158,8 @@ class MemoryRepository:
         query_vec = _embed_text(query)
         scored: list[dict[str, Any]] = []
         with self._lock:
-            for item in self._items.values():
+            rows = pg_store.list_records(tenant_id, _MODULE, "memory")
+            for item in (MemoryItem.model_validate(r) for r in rows):
                 if item.tenant_id != tenant_id:
                     continue
                 if item.archived and not include_archived:
@@ -162,7 +180,7 @@ class MemoryRepository:
                 combined = round((0.5 * kw_score) + (0.4 * max(0.0, cos_score)) + (0.1 * item.importance), 4)
                 scored.append(
                     {
-                        "memory": item.model_copy(deep=True),
+                        "memory": item,
                         "score": combined,
                         "keyword_score": round(kw_score, 4),
                         "semantic_score": round(cos_score, 4),
@@ -182,11 +200,7 @@ class MemoryRepository:
         with self._lock:
             sources: list[MemoryItem] = []
             for mid in memory_ids:
-                item = self._items.get(mid)
-                if item is None:
-                    raise BusinessRuleViolation(f"Memory '{mid}' not found")
-                self._assert_tenant(item.tenant_id, tenant_id, mid)
-                sources.append(item)
+                sources.append(self._get_memory_raw(tenant_id, mid))
 
             if not sources:
                 raise BusinessRuleViolation("At least one memory_id is required for consolidation")
@@ -203,10 +217,11 @@ class MemoryRepository:
                 importance=round(max(s.importance for s in sources), 2),
                 embedding=_embed_text(combined_text),
             )
-            self._items[summary.memory_id] = summary
+            pg_store.upsert_record(tenant_id, _MODULE, "memory", summary.memory_id, summary.model_dump(mode="json"))
             for s in sources:
                 s.archived = True
                 s.updated_at = _now_iso()
+                pg_store.upsert_record(tenant_id, _MODULE, "memory", s.memory_id, s.model_dump(mode="json"))
             self._log(
                 tenant_id,
                 summary.memory_id,
@@ -225,12 +240,10 @@ class MemoryRepository:
         actor_id: str,
     ) -> MemoryItem:
         with self._lock:
-            old = self._items.get(memory_id)
-            if old is None:
-                raise BusinessRuleViolation(f"Memory '{memory_id}' not found")
-            self._assert_tenant(old.tenant_id, tenant_id, memory_id)
+            old = self._get_memory_raw(tenant_id, memory_id)
             old.archived = True
             old.updated_at = _now_iso()
+            pg_store.upsert_record(tenant_id, _MODULE, "memory", old.memory_id, old.model_dump(mode="json"))
             corrected = MemoryItem(
                 memory_id=_new_id("mem-cor"),
                 content=new_content,
@@ -243,7 +256,7 @@ class MemoryRepository:
                 embedding=_embed_text(new_content),
                 corrected_from_id=memory_id,
             )
-            self._items[corrected.memory_id] = corrected
+            pg_store.upsert_record(tenant_id, _MODULE, "memory", corrected.memory_id, corrected.model_dump(mode="json"))
             self._log(
                 tenant_id,
                 corrected.memory_id,
@@ -255,11 +268,8 @@ class MemoryRepository:
 
     def forget(self, tenant_id: str, memory_id: str, actor_id: str, reason: str = "retention_policy") -> bool:
         with self._lock:
-            item = self._items.get(memory_id)
-            if item is None:
-                raise BusinessRuleViolation(f"Memory '{memory_id}' not found")
-            self._assert_tenant(item.tenant_id, tenant_id, memory_id)
-            del self._items[memory_id]
+            self._get_memory_raw(tenant_id, memory_id)
+            pg_store.delete_record(tenant_id, _MODULE, "memory", memory_id)
             self._log(tenant_id, memory_id, "memory_forgotten", actor_id, {"reason": reason})
             return True
 

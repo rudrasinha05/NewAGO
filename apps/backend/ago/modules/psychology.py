@@ -10,11 +10,14 @@ from __future__ import annotations
 import threading
 import uuid
 from datetime import UTC, datetime, timedelta
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from ago.db import pg_store
 from ago.domain import BusinessRuleViolation, ConstitutionalViolation, TenantIsolationViolation
+
+_MODULE = "psychology"
 
 
 def _now_iso() -> str:
@@ -88,40 +91,52 @@ class HumanReviewGate(BaseModel):
     updated_at: str = Field(default_factory=_now_iso)
 
 
+def _fetch_any_tenant(record_kind: str, record_id: str) -> dict[str, Any] | None:
+    row = pg_store.fetch_one(
+        "SELECT payload FROM module_records WHERE module_name = %s AND record_kind = %s AND record_id = %s LIMIT 1",
+        (_MODULE, record_kind, str(record_id)),
+    )
+    return dict(row["payload"]) if row else None
+
+
 class PsychologyRepository:
-    """Thread-safe tenant-scoped behavioral signal & human review gate store."""
+    """Thread-safe tenant-scoped behavioral signal & human review gate store (PostgreSQL-backed)."""
 
     def __init__(self) -> None:
         self._lock = threading.RLock()
-        self._states: dict[str, AgentState] = {}
-        self._signals: list[BehavioralSignal] = []
-        self._drift_log: list[DriftLogEntry] = []
-        self._gates: dict[str, HumanReviewGate] = {}
 
     def _assert_tenant(self, entity_tenant: str, tenant_id: str, label: str) -> None:
         if entity_tenant != tenant_id:
             raise TenantIsolationViolation(f"Cross-tenant access denied for {label}")
 
+    def _get_gate_raw(self, tenant_id: str, gate_id: str) -> HumanReviewGate:
+        data = pg_store.get_record(tenant_id, _MODULE, "gate", gate_id)
+        if data is None:
+            other = _fetch_any_tenant("gate", gate_id)
+            if other is not None:
+                self._assert_tenant(other.get("tenant_id", ""), tenant_id, gate_id)
+            raise BusinessRuleViolation(f"Human review gate '{gate_id}' not found")
+        return HumanReviewGate.model_validate(data)
+
     def get_or_create_state(self, tenant_id: str, agent_id: str) -> AgentState:
         with self._lock:
-            state = self._states.get(agent_id)
-            if state is not None:
+            data = pg_store.get_record(tenant_id, _MODULE, "agent_state", agent_id)
+            if data is not None:
+                state = AgentState.model_validate(data)
                 self._assert_tenant(state.tenant_id, tenant_id, agent_id)
                 return state.model_copy(deep=True)
+            other = _fetch_any_tenant("agent_state", agent_id)
+            if other is not None:
+                self._assert_tenant(other.get("tenant_id", ""), tenant_id, agent_id)
             created = AgentState(agent_id=agent_id, tenant_id=tenant_id)
-            self._states[agent_id] = created
+            pg_store.upsert_record(tenant_id, _MODULE, "agent_state", agent_id, created.model_dump(mode="json"))
             return created.model_copy(deep=True)
 
     def record_signal(self, signal: BehavioralSignal) -> tuple[BehavioralSignal, AgentState]:
         if not signal.evidence_ref.strip():
             raise BusinessRuleViolation("Behavioral signal requires a non-empty evidence_ref")
         with self._lock:
-            state = self._states.get(signal.agent_id)
-            if state is None:
-                state = AgentState(agent_id=signal.agent_id, tenant_id=signal.tenant_id)
-                self._states[signal.agent_id] = state
-            else:
-                self._assert_tenant(state.tenant_id, signal.tenant_id, signal.agent_id)
+            state = self.get_or_create_state(signal.tenant_id, signal.agent_id)
 
             if not signal.expires_at:
                 signal.expires_at = (datetime.now(UTC) + timedelta(days=signal.ttl_days)).isoformat()
@@ -133,17 +148,23 @@ class PsychologyRepository:
             setattr(state, field_name, updated)
             state.updated_at = _now_iso()
 
-            self._signals.append(signal)
-            self._drift_log.append(
-                DriftLogEntry(
-                    tenant_id=signal.tenant_id,
-                    agent_id=signal.agent_id,
-                    dimension=signal.dimension,
-                    previous_value=prev,
-                    new_value=updated,
-                    delta=round(updated - prev, 4),
-                    reason=f"signal:{signal.signal_id}:{signal.evidence_ref}",
-                )
+            pg_store.upsert_record(
+                signal.tenant_id, _MODULE, "agent_state", state.agent_id, state.model_dump(mode="json")
+            )
+            pg_store.upsert_record(
+                signal.tenant_id, _MODULE, "signal", signal.signal_id, signal.model_dump(mode="json")
+            )
+            drift = DriftLogEntry(
+                tenant_id=signal.tenant_id,
+                agent_id=signal.agent_id,
+                dimension=signal.dimension,
+                previous_value=prev,
+                new_value=updated,
+                delta=round(updated - prev, 4),
+                reason=f"signal:{signal.signal_id}:{signal.evidence_ref}",
+            )
+            pg_store.upsert_record(
+                signal.tenant_id, _MODULE, "drift", drift.drift_id, drift.model_dump(mode="json")
             )
             return signal.model_copy(deep=True), state.model_copy(deep=True)
 
@@ -170,7 +191,7 @@ class PsychologyRepository:
                     "adaptability": state.adaptability,
                 },
             )
-            self._gates[gate.gate_id] = gate
+            pg_store.upsert_record(tenant_id, _MODULE, "gate", gate.gate_id, gate.model_dump(mode="json"))
             return gate.model_copy(deep=True)
 
     def decide_gate(
@@ -188,14 +209,12 @@ class PsychologyRepository:
                 "human reviewer required"
             )
         with self._lock:
-            gate = self._gates.get(gate_id)
-            if gate is None:
-                raise BusinessRuleViolation(f"Human review gate '{gate_id}' not found")
-            self._assert_tenant(gate.tenant_id, tenant_id, gate_id)
+            gate = self._get_gate_raw(tenant_id, gate_id)
             gate.status = "approved" if approve else "denied"
             gate.reviewer_id = reviewer_id
             gate.review_note = note
             gate.updated_at = _now_iso()
+            pg_store.upsert_record(tenant_id, _MODULE, "gate", gate.gate_id, gate.model_dump(mode="json"))
             return gate.model_copy(deep=True)
 
     def file_appeal(
@@ -205,28 +224,28 @@ class PsychologyRepository:
         appeal_reason: str,
     ) -> HumanReviewGate:
         with self._lock:
-            gate = self._gates.get(gate_id)
-            if gate is None:
-                raise BusinessRuleViolation(f"Human review gate '{gate_id}' not found")
-            self._assert_tenant(gate.tenant_id, tenant_id, gate_id)
+            gate = self._get_gate_raw(tenant_id, gate_id)
             gate.status = "appealed"
             gate.appeal_reason = appeal_reason
             gate.updated_at = _now_iso()
+            pg_store.upsert_record(tenant_id, _MODULE, "gate", gate.gate_id, gate.model_dump(mode="json"))
             return gate.model_copy(deep=True)
 
     def list_drift(self, tenant_id: str, agent_id: str | None = None) -> list[DriftLogEntry]:
         with self._lock:
+            rows = pg_store.list_records(tenant_id, _MODULE, "drift")
             return [
-                d.model_copy(deep=True)
-                for d in self._drift_log
+                d
+                for d in (DriftLogEntry.model_validate(r) for r in rows)
                 if d.tenant_id == tenant_id and (agent_id is None or d.agent_id == agent_id)
             ]
 
     def list_gates(self, tenant_id: str, status: str | None = None) -> list[HumanReviewGate]:
         with self._lock:
+            rows = pg_store.list_records(tenant_id, _MODULE, "gate")
             return [
-                g.model_copy(deep=True)
-                for g in self._gates.values()
+                g
+                for g in (HumanReviewGate.model_validate(r) for r in rows)
                 if g.tenant_id == tenant_id and (status is None or g.status == status)
             ]
 

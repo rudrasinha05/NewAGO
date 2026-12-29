@@ -15,7 +15,10 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from ago.db import pg_store
 from ago.domain import BusinessRuleViolation, TenantIsolationViolation
+
+_MODULE = "knowledge_graph"
 
 
 def _now_iso() -> str:
@@ -68,15 +71,19 @@ class KGAuditEntry(BaseModel):
     timestamp: str = Field(default_factory=_now_iso)
 
 
+def _fetch_any_tenant(record_kind: str, record_id: str) -> dict[str, Any] | None:
+    row = pg_store.fetch_one(
+        "SELECT payload FROM module_records WHERE module_name = %s AND record_kind = %s AND record_id = %s LIMIT 1",
+        (_MODULE, record_kind, str(record_id)),
+    )
+    return dict(row["payload"]) if row else None
+
+
 class KnowledgeGraphRepository:
-    """Thread-safe tenant-scoped knowledge graph with BFS traversal and versioning."""
+    """Thread-safe tenant-scoped knowledge graph with BFS traversal and versioning (PostgreSQL-backed)."""
 
     def __init__(self) -> None:
         self._lock = threading.RLock()
-        self._nodes: dict[str, KGEntity] = {}
-        self._node_versions: dict[str, list[KGEntity]] = {}
-        self._edges: dict[str, KGEdge] = {}
-        self._audit: list[KGAuditEntry] = []
 
     def _assert_tenant(self, entity_tenant: str, tenant_id: str, label: str) -> None:
         if entity_tenant != tenant_id:
@@ -88,26 +95,42 @@ class KnowledgeGraphRepository:
                 f"Role '{actor_role}' lacks ACL access to knowledge node '{node.entity_id}'"
             )
 
+    def _get_node_raw(self, tenant_id: str, entity_id: str) -> KGEntity:
+        data = pg_store.get_record(tenant_id, _MODULE, "node", entity_id)
+        if data is None:
+            other = _fetch_any_tenant("node", entity_id)
+            if other is not None:
+                self._assert_tenant(other.get("tenant_id", ""), tenant_id, entity_id)
+            raise BusinessRuleViolation(f"KG entity '{entity_id}' not found")
+        return KGEntity.model_validate(data)
+
     def _log(self, tenant_id: str, entity_id: str, action: str, actor_id: str, details: dict[str, Any]) -> None:
-        self._audit.append(
-            KGAuditEntry(
-                tenant_id=tenant_id,
-                entity_id=entity_id,
-                action=action,
-                actor_id=actor_id,
-                details=details,
-            )
+        entry = KGAuditEntry(
+            tenant_id=tenant_id,
+            entity_id=entity_id,
+            action=action,
+            actor_id=actor_id,
+            details=details,
         )
+        pg_store.upsert_record(tenant_id, _MODULE, "audit", entry.audit_id, entry.model_dump(mode="json"))
 
     def upsert_entity(self, entity: KGEntity, actor_id: str | None = None) -> KGEntity:
         with self._lock:
-            existing = self._nodes.get(entity.entity_id)
-            if existing is not None:
+            existing_data = pg_store.get_record(entity.tenant_id, _MODULE, "node", entity.entity_id)
+            if existing_data is None:
+                other = _fetch_any_tenant("node", entity.entity_id)
+                if other is not None:
+                    self._assert_tenant(other.get("tenant_id", ""), entity.tenant_id, entity.entity_id)
+            else:
+                existing = KGEntity.model_validate(existing_data)
                 self._assert_tenant(existing.tenant_id, entity.tenant_id, entity.entity_id)
                 entity.version = existing.version + 1
                 entity.updated_at = _now_iso()
-            self._nodes[entity.entity_id] = entity
-            self._node_versions.setdefault(entity.entity_id, []).append(entity.model_copy(deep=True))
+            encoded = entity.model_dump(mode="json")
+            pg_store.upsert_record(entity.tenant_id, _MODULE, "node", entity.entity_id, encoded)
+            pg_store.upsert_record(
+                entity.tenant_id, _MODULE, "node_version", f"{entity.entity_id}:v{entity.version}", encoded
+            )
             self._log(
                 entity.tenant_id,
                 entity.entity_id,
@@ -121,10 +144,7 @@ class KnowledgeGraphRepository:
         self, tenant_id: str, entity_id: str, actor_role: str | None = None
     ) -> KGEntity:
         with self._lock:
-            node = self._nodes.get(entity_id)
-            if node is None:
-                raise BusinessRuleViolation(f"KG entity '{entity_id}' not found")
-            self._assert_tenant(node.tenant_id, tenant_id, entity_id)
+            node = self._get_node_raw(tenant_id, entity_id)
             self._check_acl(node, actor_role)
             return node.model_copy(deep=True)
 
@@ -135,28 +155,33 @@ class KnowledgeGraphRepository:
         actor_role: str | None = None,
     ) -> list[KGEntity]:
         with self._lock:
+            rows = pg_store.list_records(tenant_id, _MODULE, "node")
             results: list[KGEntity] = []
-            for n in self._nodes.values():
+            for n in (KGEntity.model_validate(r) for r in rows):
                 if n.tenant_id != tenant_id:
                     continue
                 if node_type is not None and n.node_type != node_type:
                     continue
                 if n.acl_roles and actor_role is not None and actor_role not in n.acl_roles:
                     continue
-                results.append(n.model_copy(deep=True))
+                results.append(n)
             return results
 
     def add_edge(self, edge: KGEdge) -> KGEdge:
         with self._lock:
-            src = self._nodes.get(edge.source_id)
-            tgt = self._nodes.get(edge.target_id)
-            if src is None:
+            src_data = pg_store.get_record(edge.tenant_id, _MODULE, "node", edge.source_id)
+            if src_data is None:
+                other = _fetch_any_tenant("node", edge.source_id)
+                if other is not None:
+                    self._assert_tenant(other.get("tenant_id", ""), edge.tenant_id, edge.source_id)
                 raise BusinessRuleViolation(f"Source node '{edge.source_id}' not found")
-            if tgt is None:
+            tgt_data = pg_store.get_record(edge.tenant_id, _MODULE, "node", edge.target_id)
+            if tgt_data is None:
+                other = _fetch_any_tenant("node", edge.target_id)
+                if other is not None:
+                    self._assert_tenant(other.get("tenant_id", ""), edge.tenant_id, edge.target_id)
                 raise BusinessRuleViolation(f"Target node '{edge.target_id}' not found")
-            self._assert_tenant(src.tenant_id, edge.tenant_id, edge.source_id)
-            self._assert_tenant(tgt.tenant_id, edge.tenant_id, edge.target_id)
-            self._edges[edge.edge_id] = edge
+            pg_store.upsert_record(edge.tenant_id, _MODULE, "edge", edge.edge_id, edge.model_dump(mode="json"))
             self._log(
                 edge.tenant_id,
                 edge.edge_id,
@@ -184,8 +209,10 @@ class KnowledgeGraphRepository:
             if start_id == end_id:
                 return {"found": True, "path": [start_id], "edges": [], "depth": 0}
 
+            nodes = {n.entity_id: n for n in self.list_entities(tenant_id)}
+            edge_rows = pg_store.list_records(tenant_id, _MODULE, "edge")
             adj: dict[str, list[KGEdge]] = {}
-            for e in self._edges.values():
+            for e in (KGEdge.model_validate(r) for r in edge_rows):
                 if e.tenant_id == tenant_id:
                     adj.setdefault(e.source_id, []).append(e)
 
@@ -200,7 +227,7 @@ class KnowledgeGraphRepository:
                     nxt = edge.target_id
                     if nxt in visited:
                         continue
-                    node = self._nodes.get(nxt)
+                    node = nodes.get(nxt)
                     if node is None or node.tenant_id != tenant_id:
                         continue
                     if node.acl_roles and actor_role is not None and actor_role not in node.acl_roles:
@@ -224,7 +251,14 @@ class KnowledgeGraphRepository:
     def get_versions(self, tenant_id: str, entity_id: str) -> list[KGEntity]:
         with self._lock:
             self.get_entity(tenant_id, entity_id)
-            return [v.model_copy(deep=True) for v in self._node_versions.get(entity_id, [])]
+            rows = pg_store.list_records(tenant_id, _MODULE, "node_version")
+            versions = [
+                v
+                for v in (KGEntity.model_validate(r) for r in rows)
+                if v.tenant_id == tenant_id and v.entity_id == entity_id
+            ]
+            versions.sort(key=lambda v: v.version)
+            return versions
 
 
 _default_repo = KnowledgeGraphRepository()

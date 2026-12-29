@@ -7,6 +7,7 @@ from typing import Any, Optional
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
+from ago.db import pg_store
 from ago.github import (
     BugStatus,
     FileChange,
@@ -21,8 +22,18 @@ from ago.github import (
 
 router = APIRouter(prefix="/github", tags=["github"])
 
+_MODULE = "github"
+_DEFAULT_TENANT = "default-tenant"
 _adapter = GovernedGitHubAdapter()
 _tracker = ReleaseAndBugTracker()
+
+
+def _tenant_for_project(project_id: str | None) -> str:
+    if project_id:
+        for row in pg_store.list_all_tenant_records(_MODULE, "binding"):
+            if str(row.get("project_id") or "") == project_id:
+                return str(row.get("tenant_id") or _DEFAULT_TENANT)
+    return _DEFAULT_TENANT
 
 
 def _map_github_error(exc: GitHubError) -> HTTPException:
@@ -122,13 +133,15 @@ class UpdateBugStatusRequest(BaseModel):
 
 @router.get("/bindings")
 def list_bindings(tenant_id: Optional[str] = None) -> list[dict[str, Any]]:
-    return [b.model_dump(mode="json") for b in _adapter.list_bindings(tenant_id=tenant_id)]
+    if tenant_id:
+        return pg_store.list_records(tenant_id, _MODULE, "binding")
+    return pg_store.list_all_tenant_records(_MODULE, "binding")
 
 
 @router.post("/bindings")
 def bind_repository(req: BindRepoRequest) -> dict[str, Any]:
     try:
-        return _adapter.bind_repository(
+        data = _adapter.bind_repository(
             tenant_id=req.tenant_id,
             project_id=req.project_id,
             owner=req.owner,
@@ -137,6 +150,9 @@ def bind_repository(req: BindRepoRequest) -> dict[str, Any]:
             allowed_branch_prefixes=req.allowed_branch_prefixes,
             bound_by=req.bound_by,
         ).model_dump(mode="json")
+        record_id = str(data.get("binding_id") or req.project_id)
+        pg_store.upsert_record(req.tenant_id, _MODULE, "binding", record_id, data)
+        return data
     except GitHubError as exc:
         raise _map_github_error(exc) from exc
 
@@ -144,7 +160,7 @@ def bind_repository(req: BindRepoRequest) -> dict[str, Any]:
 @router.post("/commits")
 def commit_with_exact_parent(req: CommitRequest) -> dict[str, Any]:
     try:
-        return _adapter.commit_with_exact_parent(
+        data = _adapter.commit_with_exact_parent(
             project_id=req.project_id,
             branch=req.branch,
             expected_parent_sha=req.expected_parent_sha,
@@ -154,39 +170,61 @@ def commit_with_exact_parent(req: CommitRequest) -> dict[str, Any]:
             force=req.force,
             author_login=req.author_login,
         ).model_dump(mode="json")
+        tenant_id = _tenant_for_project(req.project_id)
+        record_id = str(data.get("commit_sha") or req.idempotency_key)
+        pg_store.upsert_record(tenant_id, _MODULE, "commit", record_id, data)
+        return data
     except GitHubError as exc:
+        if isinstance(exc, GitHubUnknownOutcomeError):
+            tenant_id = _tenant_for_project(req.project_id)
+            for op in _adapter.list_pending_operations(project_id=req.project_id):
+                op_data = op.model_dump(mode="json")
+                op_id = str(op_data.get("idempotency_key") or op_data.get("operation_id") or req.idempotency_key)
+                pg_store.upsert_record(tenant_id, _MODULE, "pending_op", op_id, op_data)
         raise _map_github_error(exc) from exc
 
 
 @router.get("/commits")
 def list_commits(project_id: Optional[str] = None) -> list[dict[str, Any]]:
-    return [c.model_dump(mode="json") for c in _adapter.list_commits(project_id=project_id)]
+    rows = pg_store.list_all_tenant_records(_MODULE, "commit")
+    if project_id:
+        return [r for r in rows if str(r.get("project_id") or "") == project_id]
+    return rows
 
 
 @router.post("/reconcile")
 def reconcile_unknown_write(req: ReconcileRequest) -> dict[str, Any]:
     try:
-        return _adapter.reconcile_unknown_write(
+        data = _adapter.reconcile_unknown_write(
             req.idempotency_key,
             observed_remote_sha=req.observed_remote_sha,
         ).model_dump(mode="json")
+        tenant_id = _tenant_for_project(str(data.get("project_id") or ""))
+        pg_store.upsert_record(tenant_id, _MODULE, "pending_op", req.idempotency_key, data)
+        return data
     except GitHubError as exc:
         raise _map_github_error(exc) from exc
 
 
 @router.get("/operations/pending")
 def list_pending_operations(project_id: Optional[str] = None) -> list[dict[str, Any]]:
-    return [op.model_dump(mode="json") for op in _adapter.list_pending_operations(project_id=project_id)]
+    rows = pg_store.list_all_tenant_records(_MODULE, "pending_op")
+    if project_id:
+        return [r for r in rows if str(r.get("project_id") or "") == project_id]
+    return rows
 
 
 @router.post("/ci/verify")
 def verify_ci_for_sha(req: VerifyCIRequest) -> dict[str, Any]:
     try:
-        return _adapter.verify_ci_for_sha(
+        data = _adapter.verify_ci_for_sha(
             project_id=req.project_id,
             commit_sha=req.commit_sha,
             observed_check=req.observed_check,
         ).model_dump(mode="json")
+        tenant_id = _tenant_for_project(req.project_id)
+        pg_store.upsert_record(tenant_id, _MODULE, "ci_check", f"{req.project_id}:{req.commit_sha}", data)
+        return data
     except GitHubError as exc:
         raise _map_github_error(exc) from exc
 
@@ -194,7 +232,7 @@ def verify_ci_for_sha(req: VerifyCIRequest) -> dict[str, Any]:
 @router.post("/prs/draft")
 def create_draft_pr(req: CreateDraftPRRequest) -> dict[str, Any]:
     try:
-        return _adapter.create_draft_pr(
+        data = _adapter.create_draft_pr(
             project_id=req.project_id,
             head_branch=req.head_branch,
             head_sha=req.head_sha,
@@ -203,19 +241,26 @@ def create_draft_pr(req: CreateDraftPRRequest) -> dict[str, Any]:
             base_branch=req.base_branch,
             draft=req.draft,
         ).model_dump(mode="json")
+        tenant_id = _tenant_for_project(req.project_id)
+        pr_id = str(data.get("pr_number") or data.get("id") or f"{req.project_id}:{req.head_sha}")
+        pg_store.upsert_record(tenant_id, _MODULE, "pr", f"{req.project_id}:{pr_id}", data)
+        return data
     except GitHubError as exc:
         raise _map_github_error(exc) from exc
 
 
 @router.get("/prs")
 def list_prs(project_id: Optional[str] = None) -> list[dict[str, Any]]:
-    return [p.model_dump(mode="json") for p in _adapter.list_prs(project_id=project_id)]
+    rows = pg_store.list_all_tenant_records(_MODULE, "pr")
+    if project_id:
+        return [r for r in rows if str(r.get("project_id") or "") == project_id]
+    return rows
 
 
 @router.post("/pushes/classify")
 def classify_branch_push(req: ClassifyPushRequest) -> dict[str, Any]:
     try:
-        return _adapter.classify_branch_push(
+        data = _adapter.classify_branch_push(
             project_id=req.project_id,
             branch=req.branch,
             commit_sha=req.commit_sha,
@@ -223,19 +268,27 @@ def classify_branch_push(req: ClassifyPushRequest) -> dict[str, Any]:
             commit_message=req.commit_message,
             parent_sha=req.parent_sha,
         ).model_dump(mode="json")
+        tenant_id = _tenant_for_project(req.project_id)
+        pg_store.upsert_record(
+            tenant_id, _MODULE, "push_classification", f"{req.project_id}:{req.commit_sha}", data
+        )
+        return data
     except GitHubError as exc:
         raise _map_github_error(exc) from exc
 
 
 @router.get("/releases")
 def list_releases(project_id: Optional[str] = None) -> list[dict[str, Any]]:
-    return [r.model_dump(mode="json") for r in _tracker.list_releases(project_id=project_id)]
+    rows = pg_store.list_all_tenant_records(_MODULE, "release")
+    if project_id:
+        return [r for r in rows if str(r.get("project_id") or "") == project_id]
+    return rows
 
 
 @router.post("/releases")
 def propose_release(req: ProposeReleaseRequest) -> dict[str, Any]:
     try:
-        return _tracker.propose_release(
+        data = _tracker.propose_release(
             project_id=req.project_id,
             repo_full_name=req.repo_full_name,
             tag=req.tag,
@@ -244,6 +297,10 @@ def propose_release(req: ProposeReleaseRequest) -> dict[str, Any]:
             rollback_target_sha=req.rollback_target_sha,
             notes=req.notes,
         ).model_dump(mode="json")
+        tenant_id = _tenant_for_project(req.project_id)
+        release_id = str(data.get("release_id") or f"{req.project_id}:{req.tag}")
+        pg_store.upsert_record(tenant_id, _MODULE, "release", release_id, data)
+        return data
     except GitHubError as exc:
         raise _map_github_error(exc) from exc
 
@@ -252,7 +309,10 @@ def propose_release(req: ProposeReleaseRequest) -> dict[str, Any]:
 def approve_release(release_id: str, req: ApproveReleaseRequest | None = None) -> dict[str, Any]:
     payload = req or ApproveReleaseRequest()
     try:
-        return _tracker.approve_release(release_id, approved_by=payload.approved_by).model_dump(mode="json")
+        data = _tracker.approve_release(release_id, approved_by=payload.approved_by).model_dump(mode="json")
+        tenant_id = _tenant_for_project(str(data.get("project_id") or ""))
+        pg_store.upsert_record(tenant_id, _MODULE, "release", release_id, data)
+        return data
     except GitHubError as exc:
         raise _map_github_error(exc) from exc
 
@@ -260,24 +320,30 @@ def approve_release(release_id: str, req: ApproveReleaseRequest | None = None) -
 @router.post("/releases/{release_id}/rollback")
 def rollback_release(release_id: str, req: RollbackReleaseRequest) -> dict[str, Any]:
     try:
-        return _tracker.rollback_release(
+        data = _tracker.rollback_release(
             release_id,
             target_sha=req.target_sha,
             reason=req.reason,
         ).model_dump(mode="json")
+        tenant_id = _tenant_for_project(str(data.get("project_id") or ""))
+        pg_store.upsert_record(tenant_id, _MODULE, "release", release_id, data)
+        return data
     except GitHubError as exc:
         raise _map_github_error(exc) from exc
 
 
 @router.get("/bugs")
 def list_bugs(project_id: Optional[str] = None) -> list[dict[str, Any]]:
-    return [b.model_dump(mode="json") for b in _tracker.list_bugs(project_id=project_id)]
+    rows = pg_store.list_all_tenant_records(_MODULE, "bug")
+    if project_id:
+        return [r for r in rows if str(r.get("project_id") or "") == project_id]
+    return rows
 
 
 @router.post("/bugs")
 def report_bug(req: ReportBugRequest) -> dict[str, Any]:
     try:
-        return _tracker.report_bug(
+        data = _tracker.report_bug(
             project_id=req.project_id,
             title=req.title,
             severity=req.severity,
@@ -285,6 +351,10 @@ def report_bug(req: ReportBugRequest) -> dict[str, Any]:
             linked_pr_number=req.linked_pr_number,
             diagnosis_summary=req.diagnosis_summary,
         ).model_dump(mode="json")
+        tenant_id = _tenant_for_project(req.project_id)
+        bug_id = str(data.get("bug_id") or f"{req.project_id}:{req.title}")
+        pg_store.upsert_record(tenant_id, _MODULE, "bug", bug_id, data)
+        return data
     except GitHubError as exc:
         raise _map_github_error(exc) from exc
 
@@ -292,12 +362,15 @@ def report_bug(req: ReportBugRequest) -> dict[str, Any]:
 @router.post("/bugs/{bug_id}/status")
 def update_bug_status(bug_id: str, req: UpdateBugStatusRequest) -> dict[str, Any]:
     try:
-        return _tracker.update_bug_status(
+        data = _tracker.update_bug_status(
             bug_id,
             status=req.status,
             fixed_by_commit_sha=req.fixed_by_commit_sha,
             diagnosis_summary=req.diagnosis_summary,
         ).model_dump(mode="json")
+        tenant_id = _tenant_for_project(str(data.get("project_id") or ""))
+        pg_store.upsert_record(tenant_id, _MODULE, "bug", bug_id, data)
+        return data
     except GitHubError as exc:
         raise _map_github_error(exc) from exc
 

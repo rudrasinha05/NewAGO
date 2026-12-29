@@ -13,7 +13,10 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from ago.db import pg_store
 from ago.domain import BusinessRuleViolation, TenantIsolationViolation
+
+_MODULE = "calendar"
 
 
 def _now_iso() -> str:
@@ -71,38 +74,37 @@ class CalendarAuditEntry(BaseModel):
 
 
 class CalendarRepository:
-    """Thread-safe tenant-scoped calendar repository with conflict & quiet-hours detection."""
+    """Thread-safe tenant-scoped calendar repository with conflict & quiet-hours detection (PostgreSQL-backed)."""
 
     def __init__(self) -> None:
         self._lock = threading.RLock()
-        self._events: dict[str, CalendarEvent] = {}
-        self._policies: dict[str, WorkingHoursPolicy] = {}
-        self._audit: list[CalendarAuditEntry] = []
 
     def _assert_tenant(self, entity_tenant: str, tenant_id: str, label: str) -> None:
         if entity_tenant != tenant_id:
             raise TenantIsolationViolation(f"Cross-tenant access denied for {label}")
 
     def _log(self, tenant_id: str, event_id: str, action: str, actor_id: str, details: dict[str, Any]) -> None:
-        self._audit.append(
-            CalendarAuditEntry(
-                tenant_id=tenant_id,
-                event_id=event_id,
-                action=action,
-                actor_id=actor_id,
-                details=details,
-            )
+        entry = CalendarAuditEntry(
+            tenant_id=tenant_id,
+            event_id=event_id,
+            action=action,
+            actor_id=actor_id,
+            details=details,
         )
+        pg_store.upsert_record(tenant_id, _MODULE, "audit", entry.audit_id, entry.model_dump(mode="json"))
 
     def set_policy(self, policy: WorkingHoursPolicy, actor_id: str = "system") -> WorkingHoursPolicy:
         with self._lock:
-            self._policies[policy.tenant_id] = policy
-            self._log(policy.tenant_id, "policy", "working_hours_updated", actor_id, policy.model_dump())
+            pg_store.upsert_record(policy.tenant_id, _MODULE, "policy", policy.tenant_id, policy.model_dump(mode="json"))
+            self._log(policy.tenant_id, "policy", "working_hours_updated", actor_id, policy.model_dump(mode="json"))
             return policy.model_copy(deep=True)
 
     def get_policy(self, tenant_id: str) -> WorkingHoursPolicy:
         with self._lock:
-            return self._policies.get(tenant_id, WorkingHoursPolicy(tenant_id=tenant_id)).model_copy(deep=True)
+            data = pg_store.get_record(tenant_id, _MODULE, "policy", tenant_id)
+            if data is not None:
+                return WorkingHoursPolicy.model_validate(data)
+            return WorkingHoursPolicy(tenant_id=tenant_id)
 
     def detect_conflicts(self, event: CalendarEvent) -> dict[str, Any]:
         start_dt = _parse_iso(event.start_time)
@@ -114,7 +116,8 @@ class CalendarRepository:
             policy = self.get_policy(event.tenant_id)
             overlaps: list[str] = []
             freeze_hits: list[str] = []
-            for existing in self._events.values():
+            rows = pg_store.list_records(event.tenant_id, _MODULE, "event")
+            for existing in (CalendarEvent.model_validate(r) for r in rows):
                 if existing.tenant_id != event.tenant_id or existing.event_id == event.event_id:
                     continue
                 ex_start = _parse_iso(existing.start_time)
@@ -153,7 +156,7 @@ class CalendarRepository:
                 f"Event blocked by freeze/maintenance window(s): {conflicts['freeze_window_conflicts']}"
             )
         with self._lock:
-            self._events[event.event_id] = event
+            pg_store.upsert_record(event.tenant_id, _MODULE, "event", event.event_id, event.model_dump(mode="json"))
             self._log(
                 event.tenant_id,
                 event.event_id,
@@ -170,15 +173,16 @@ class CalendarRepository:
         event_type: str | None = None,
     ) -> list[CalendarEvent]:
         with self._lock:
+            rows = pg_store.list_records(tenant_id, _MODULE, "event")
             out: list[CalendarEvent] = []
-            for ev in self._events.values():
+            for ev in (CalendarEvent.model_validate(r) for r in rows):
                 if ev.tenant_id != tenant_id:
                     continue
                 if ev.visibility == "private" and viewer_id is not None and ev.owner_id != viewer_id and viewer_id not in ev.participants:
                     continue
                 if event_type is not None and ev.event_type != event_type:
                     continue
-                out.append(ev.model_copy(deep=True))
+                out.append(ev)
             out.sort(key=lambda e: e.start_time)
             return out
 

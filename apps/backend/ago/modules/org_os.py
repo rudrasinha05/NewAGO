@@ -19,6 +19,7 @@ from typing import Any, Dict, List, Literal, Optional, Protocol
 
 from pydantic import BaseModel, Field
 
+from ago.db import pg_store
 from ago.domain.primitives import (
     BusinessRuleViolation,
     ConstitutionalViolation,
@@ -286,6 +287,70 @@ class InMemoryOrgRepository:
             return [e.model_copy(deep=True) for e in self._audit.get(tenant_id, [])]
 
 
+class PostgresOrgRepository:
+    """PostgreSQL-backed Organization OS repository implementing OrgRepositoryProtocol."""
+
+    MODULE = "org_os"
+
+    def save_node(self, node: OrgNode) -> OrgNode:
+        pg_store.upsert_record(node.tenant_id, self.MODULE, "node", node.id, node.model_dump(mode="json"))
+        return node.model_copy(deep=True)
+
+    def get_node(self, tenant_id: str, node_id: str) -> Optional[OrgNode]:
+        raw = pg_store.get_record(tenant_id, self.MODULE, "node", node_id)
+        return OrgNode.model_validate(raw) if raw else None
+
+    def list_nodes(self, tenant_id: str) -> List[OrgNode]:
+        return [OrgNode.model_validate(r) for r in pg_store.list_records(tenant_id, self.MODULE, "node")]
+
+    def save_designation_proposal(self, prop: DesignationProposal) -> DesignationProposal:
+        pg_store.upsert_record(prop.tenant_id, self.MODULE, "designation_proposal", prop.proposal_id, prop.model_dump(mode="json"))
+        return prop.model_copy(deep=True)
+
+    def get_designation_proposal(self, tenant_id: str, proposal_id: str) -> Optional[DesignationProposal]:
+        raw = pg_store.get_record(tenant_id, self.MODULE, "designation_proposal", proposal_id)
+        return DesignationProposal.model_validate(raw) if raw else None
+
+    def list_designation_proposals(self, tenant_id: str) -> List[DesignationProposal]:
+        return [DesignationProposal.model_validate(r) for r in pg_store.list_records(tenant_id, self.MODULE, "designation_proposal")]
+
+    def save_debate(self, session: BoardDebateSession) -> BoardDebateSession:
+        pg_store.upsert_record(session.tenant_id, self.MODULE, "debate", session.proposal_id, session.model_dump(mode="json"))
+        return session.model_copy(deep=True)
+
+    def get_debate(self, tenant_id: str, proposal_id: str) -> Optional[BoardDebateSession]:
+        raw = pg_store.get_record(tenant_id, self.MODULE, "debate", proposal_id)
+        return BoardDebateSession.model_validate(raw) if raw else None
+
+    def list_debates(self, tenant_id: str) -> List[BoardDebateSession]:
+        return [BoardDebateSession.model_validate(r) for r in pg_store.list_records(tenant_id, self.MODULE, "debate")]
+
+    def save_charter(self, charter: CEOCharter) -> CEOCharter:
+        pg_store.upsert_record(charter.tenant_id, self.MODULE, "charter", charter.charter_id, charter.model_dump(mode="json"))
+        return charter.model_copy(deep=True)
+
+    def get_charter(self, tenant_id: str, charter_id: str) -> Optional[CEOCharter]:
+        raw = pg_store.get_record(tenant_id, self.MODULE, "charter", charter_id)
+        return CEOCharter.model_validate(raw) if raw else None
+
+    def list_charters(self, tenant_id: str) -> List[CEOCharter]:
+        return [CEOCharter.model_validate(r) for r in pg_store.list_records(tenant_id, self.MODULE, "charter")]
+
+    def append_private_report(self, msg: PrivateReportMessage) -> PrivateReportMessage:
+        pg_store.upsert_record(msg.tenant_id, self.MODULE, "private_report", msg.message_id, msg.model_dump(mode="json"))
+        return msg.model_copy(deep=True)
+
+    def list_private_reports(self, tenant_id: str) -> List[PrivateReportMessage]:
+        return [PrivateReportMessage.model_validate(r) for r in pg_store.list_records(tenant_id, self.MODULE, "private_report")]
+
+    def append_audit(self, event: OrgAuditEvent) -> OrgAuditEvent:
+        pg_store.upsert_record(event.tenant_id, self.MODULE, "audit", event.event_id, event.model_dump(mode="json"))
+        return event.model_copy(deep=True)
+
+    def list_audit(self, tenant_id: str) -> List[OrgAuditEvent]:
+        return [OrgAuditEvent.model_validate(r) for r in pg_store.list_records(tenant_id, self.MODULE, "audit")]
+
+
 # ---------------------------------------------------------------------------
 # Service Layer
 # ---------------------------------------------------------------------------
@@ -294,7 +359,7 @@ class OrgOsService:
     """Service coordinating hierarchy, ORG-016 designations, Board debates, CEO charter, private reporting."""
 
     def __init__(self, repository: Optional[OrgRepositoryProtocol] = None) -> None:
-        self.repo: OrgRepositoryProtocol = repository or InMemoryOrgRepository()
+        self.repo: OrgRepositoryProtocol = repository or PostgresOrgRepository()
 
     def _require_tenant(self, tenant_id: str) -> str:
         if not tenant_id or not tenant_id.strip():

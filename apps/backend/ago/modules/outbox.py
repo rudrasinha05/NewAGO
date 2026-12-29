@@ -14,7 +14,10 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from ago.db import pg_store
 from ago.domain import BusinessRuleViolation, TenantIsolationViolation
+
+_MODULE = "outbox"
 
 
 def _now_iso() -> str:
@@ -47,43 +50,69 @@ class OutboxMessage(BaseModel):
     updated_at: str = Field(default_factory=_now_iso)
 
 
+def _fetch_any_tenant(record_kind: str, record_id: str) -> dict[str, Any] | None:
+    row = pg_store.fetch_one(
+        "SELECT payload FROM module_records WHERE module_name = %s AND record_kind = %s AND record_id = %s LIMIT 1",
+        (_MODULE, record_kind, str(record_id)),
+    )
+    return dict(row["payload"]) if row else None
+
+
 class OutboxRepository:
-    """Thread-safe tenant-scoped durable outbox/inbox with DLQ & safe replay."""
+    """Thread-safe tenant-scoped durable outbox/inbox with DLQ & safe replay (PostgreSQL-backed)."""
 
     def __init__(self) -> None:
         self._lock = threading.RLock()
-        self._messages: dict[str, OutboxMessage] = {}
-        self._idempotency_index: dict[tuple[str, str], str] = {}
-        self._inbox_seen: set[tuple[str, str]] = set()
-        self._audit: list[dict[str, Any]] = []
 
     def _assert_tenant(self, entity_tenant: str, tenant_id: str, label: str) -> None:
         if entity_tenant != tenant_id:
             raise TenantIsolationViolation(f"Cross-tenant access denied for {label}")
 
+    def _get_message_raw(self, tenant_id: str, message_id: str) -> OutboxMessage:
+        data = pg_store.get_record(tenant_id, _MODULE, "message", message_id)
+        if data is None:
+            other = _fetch_any_tenant("message", message_id)
+            if other is not None:
+                self._assert_tenant(other.get("tenant_id", ""), tenant_id, message_id)
+            raise BusinessRuleViolation(f"Outbox message '{message_id}' not found")
+        return OutboxMessage.model_validate(data)
+
     def _log(self, tenant_id: str, message_id: str, action: str, details: dict[str, Any]) -> None:
-        self._audit.append(
+        audit_id = _new_id("obx-aud")
+        pg_store.upsert_record(
+            tenant_id,
+            _MODULE,
+            "audit",
+            audit_id,
             {
-                "audit_id": _new_id("obx-aud"),
+                "audit_id": audit_id,
                 "tenant_id": tenant_id,
                 "message_id": message_id,
                 "action": action,
                 "details": details,
                 "timestamp": _now_iso(),
-            }
+            },
         )
 
     def enqueue(self, msg: OutboxMessage) -> tuple[OutboxMessage, bool]:
         """Enqueue durably with idempotency deduplication. Returns (message, created)."""
         with self._lock:
             if msg.idempotency_key:
-                key = (msg.tenant_id, msg.idempotency_key)
-                existing_id = self._idempotency_index.get(key)
-                if existing_id is not None:
-                    return self._messages[existing_id].model_copy(deep=True), False
-                self._idempotency_index[key] = msg.message_id
+                idx = pg_store.get_record(msg.tenant_id, _MODULE, "idempotency_key", msg.idempotency_key)
+                if idx is not None:
+                    existing_id = idx["message_id"]
+                    existing_data = pg_store.get_record(msg.tenant_id, _MODULE, "message", existing_id)
+                    if existing_data is not None:
+                        return OutboxMessage.model_validate(existing_data), False
+                pg_store.upsert_record(
+                    msg.tenant_id,
+                    _MODULE,
+                    "idempotency_key",
+                    msg.idempotency_key,
+                    {"message_id": msg.message_id},
+                )
 
-            self._messages[msg.message_id] = msg
+            pg_store.upsert_record(msg.tenant_id, _MODULE, "message", msg.message_id, msg.model_dump(mode="json"))
             self._log(
                 msg.tenant_id,
                 msg.message_id,
@@ -95,22 +124,26 @@ class OutboxRepository:
     def record_inbox_receipt(self, tenant_id: str, idempotency_key: str) -> bool:
         """Idempotent inbox claim. Returns True if first time seen, False if duplicate."""
         with self._lock:
-            key = (tenant_id, idempotency_key)
-            if key in self._inbox_seen:
+            existing = pg_store.get_record(tenant_id, _MODULE, "inbox_seen", idempotency_key)
+            if existing is not None:
                 return False
-            self._inbox_seen.add(key)
+            pg_store.upsert_record(
+                tenant_id,
+                _MODULE,
+                "inbox_seen",
+                idempotency_key,
+                {"seen": True, "tenant_id": tenant_id, "received_at": _now_iso()},
+            )
             return True
 
     def mark_delivered(self, tenant_id: str, message_id: str) -> OutboxMessage:
         with self._lock:
-            msg = self._messages.get(message_id)
-            if msg is None:
-                raise BusinessRuleViolation(f"Outbox message '{message_id}' not found")
-            self._assert_tenant(msg.tenant_id, tenant_id, message_id)
+            msg = self._get_message_raw(tenant_id, message_id)
             msg.status = "delivered"
             msg.attempts += 1
             msg.next_retry_at = None
             msg.updated_at = _now_iso()
+            pg_store.upsert_record(tenant_id, _MODULE, "message", msg.message_id, msg.model_dump(mode="json"))
             self._log(tenant_id, message_id, "delivered", {"attempts": msg.attempts})
             return msg.model_copy(deep=True)
 
@@ -123,10 +156,7 @@ class OutboxRepository:
     ) -> OutboxMessage:
         """Apply exponential retry backoff, moving to DLQ once max_attempts is reached."""
         with self._lock:
-            msg = self._messages.get(message_id)
-            if msg is None:
-                raise BusinessRuleViolation(f"Outbox message '{message_id}' not found")
-            self._assert_tenant(msg.tenant_id, tenant_id, message_id)
+            msg = self._get_message_raw(tenant_id, message_id)
             msg.attempts += 1
             msg.last_error = error
             msg.updated_at = _now_iso()
@@ -144,15 +174,13 @@ class OutboxRepository:
                     "scheduled_retry",
                     {"attempts": msg.attempts, "delay_seconds": delay_secs, "error": error},
                 )
+            pg_store.upsert_record(tenant_id, _MODULE, "message", msg.message_id, msg.model_dump(mode="json"))
             return msg.model_copy(deep=True)
 
     def replay_dlq(self, tenant_id: str, message_id: str, actor_id: str = "system") -> OutboxMessage:
         """Safely replay a dead-letter message back to pending state."""
         with self._lock:
-            msg = self._messages.get(message_id)
-            if msg is None:
-                raise BusinessRuleViolation(f"Outbox message '{message_id}' not found")
-            self._assert_tenant(msg.tenant_id, tenant_id, message_id)
+            msg = self._get_message_raw(tenant_id, message_id)
             if msg.status != "dead_letter":
                 raise BusinessRuleViolation(
                     f"Only dead_letter messages can be replayed (current status='{msg.status}')"
@@ -161,20 +189,27 @@ class OutboxRepository:
             msg.attempts = 0
             msg.next_retry_at = None
             msg.updated_at = _now_iso()
+            pg_store.upsert_record(tenant_id, _MODULE, "message", msg.message_id, msg.model_dump(mode="json"))
             self._log(tenant_id, message_id, "dlq_replayed", {"actor_id": actor_id})
             return msg.model_copy(deep=True)
 
     def list_by_status(self, tenant_id: str, status: str) -> list[OutboxMessage]:
         with self._lock:
+            rows = pg_store.list_records(tenant_id, _MODULE, "message")
             return [
-                m.model_copy(deep=True)
-                for m in self._messages.values()
+                m
+                for m in (OutboxMessage.model_validate(r) for r in rows)
                 if m.tenant_id == tenant_id and m.status == status
             ]
 
     def backlog_metrics(self, tenant_id: str) -> dict[str, Any]:
         with self._lock:
-            msgs = [m for m in self._messages.values() if m.tenant_id == tenant_id]
+            rows = pg_store.list_records(tenant_id, _MODULE, "message")
+            msgs = [
+                m
+                for m in (OutboxMessage.model_validate(r) for r in rows)
+                if m.tenant_id == tenant_id
+            ]
             counts: dict[str, int] = {
                 "pending": 0,
                 "retrying": 0,

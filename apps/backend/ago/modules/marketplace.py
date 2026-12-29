@@ -14,7 +14,10 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from ago.db import pg_store
 from ago.domain import BusinessRuleViolation, TenantIsolationViolation
+
+_MODULE = "marketplace"
 
 
 def _now_iso() -> str:
@@ -83,34 +86,55 @@ class MarketplaceAuditEntry(BaseModel):
     timestamp: str = Field(default_factory=_now_iso)
 
 
+def _fetch_any_tenant(record_kind: str, record_id: str) -> dict[str, Any] | None:
+    row = pg_store.fetch_one(
+        "SELECT payload FROM module_records WHERE module_name = %s AND record_kind = %s AND record_id = %s LIMIT 1",
+        (_MODULE, record_kind, str(record_id)),
+    )
+    return dict(row["payload"]) if row else None
+
+
 class MarketplaceRepository:
-    """Thread-safe tenant-scoped internal publishing catalog."""
+    """Thread-safe tenant-scoped internal publishing catalog (PostgreSQL-backed)."""
 
     def __init__(self) -> None:
         self._lock = threading.RLock()
-        self._items: dict[str, MarketplaceItem] = {}
-        self._requests: dict[str, ReuseApprovalRequest] = {}
-        self._events: list[ConsumptionEvent] = []
-        self._audit: list[MarketplaceAuditEntry] = []
 
     def _assert_tenant(self, entity_tenant: str, tenant_id: str, label: str) -> None:
         if entity_tenant != tenant_id:
             raise TenantIsolationViolation(f"Cross-tenant access denied for {label}")
 
+    def _get_item_raw(self, tenant_id: str, item_id: str) -> MarketplaceItem:
+        data = pg_store.get_record(tenant_id, _MODULE, "item", item_id)
+        if data is None:
+            other = _fetch_any_tenant("item", item_id)
+            if other is not None:
+                self._assert_tenant(other.get("tenant_id", ""), tenant_id, item_id)
+            raise BusinessRuleViolation(f"Marketplace item '{item_id}' not found")
+        return MarketplaceItem.model_validate(data)
+
+    def _get_request_raw(self, tenant_id: str, request_id: str) -> ReuseApprovalRequest:
+        data = pg_store.get_record(tenant_id, _MODULE, "reuse_request", request_id)
+        if data is None:
+            other = _fetch_any_tenant("reuse_request", request_id)
+            if other is not None:
+                self._assert_tenant(other.get("tenant_id", ""), tenant_id, request_id)
+            raise BusinessRuleViolation(f"Reuse request '{request_id}' not found")
+        return ReuseApprovalRequest.model_validate(data)
+
     def _log(self, tenant_id: str, item_id: str, action: str, actor_id: str, details: dict[str, Any]) -> None:
-        self._audit.append(
-            MarketplaceAuditEntry(
-                tenant_id=tenant_id,
-                item_id=item_id,
-                action=action,
-                actor_id=actor_id,
-                details=details,
-            )
+        entry = MarketplaceAuditEntry(
+            tenant_id=tenant_id,
+            item_id=item_id,
+            action=action,
+            actor_id=actor_id,
+            details=details,
         )
+        pg_store.upsert_record(tenant_id, _MODULE, "audit", entry.audit_id, entry.model_dump(mode="json"))
 
     def publish(self, item: MarketplaceItem, actor_id: str | None = None) -> MarketplaceItem:
         with self._lock:
-            self._items[item.item_id] = item
+            pg_store.upsert_record(item.tenant_id, _MODULE, "item", item.item_id, item.model_dump(mode="json"))
             self._log(
                 item.tenant_id,
                 item.item_id,
@@ -122,11 +146,7 @@ class MarketplaceRepository:
 
     def get_item(self, tenant_id: str, item_id: str) -> MarketplaceItem:
         with self._lock:
-            item = self._items.get(item_id)
-            if item is None:
-                raise BusinessRuleViolation(f"Marketplace item '{item_id}' not found")
-            self._assert_tenant(item.tenant_id, tenant_id, item_id)
-            return item.model_copy(deep=True)
+            return self._get_item_raw(tenant_id, item_id).model_copy(deep=True)
 
     def list_items(
         self,
@@ -135,9 +155,10 @@ class MarketplaceRepository:
         status: str | None = None,
     ) -> list[MarketplaceItem]:
         with self._lock:
+            rows = pg_store.list_records(tenant_id, _MODULE, "item")
             return [
-                i.model_copy(deep=True)
-                for i in self._items.values()
+                i
+                for i in (MarketplaceItem.model_validate(r) for r in rows)
                 if i.tenant_id == tenant_id
                 and (item_type is None or i.item_type == item_type)
                 and (status is None or i.status == status)
@@ -145,10 +166,12 @@ class MarketplaceRepository:
 
     def request_reuse(self, req: ReuseApprovalRequest) -> ReuseApprovalRequest:
         with self._lock:
-            item = self.get_item(req.tenant_id, req.item_id)
+            item = self._get_item_raw(req.tenant_id, req.item_id)
             if item.status == "retired":
                 raise BusinessRuleViolation(f"Cannot request reuse of retired item '{req.item_id}'")
-            self._requests[req.request_id] = req
+            pg_store.upsert_record(
+                req.tenant_id, _MODULE, "reuse_request", req.request_id, req.model_dump(mode="json")
+            )
             self._log(
                 req.tenant_id,
                 req.item_id,
@@ -167,21 +190,20 @@ class MarketplaceRepository:
         note: str = "",
     ) -> ReuseApprovalRequest:
         with self._lock:
-            req = self._requests.get(request_id)
-            if req is None:
-                raise BusinessRuleViolation(f"Reuse request '{request_id}' not found")
-            self._assert_tenant(req.tenant_id, tenant_id, request_id)
+            req = self._get_request_raw(tenant_id, request_id)
             if req.status != "pending":
                 raise BusinessRuleViolation(f"Reuse request '{request_id}' is already {req.status}")
             req.status = "approved" if approve else "denied"
             req.reviewer_id = reviewer_id
             req.review_note = note
             req.reviewed_at = _now_iso()
+            pg_store.upsert_record(tenant_id, _MODULE, "reuse_request", req.request_id, req.model_dump(mode="json"))
             if approve:
-                item = self._items[req.item_id]
+                item = self._get_item_raw(tenant_id, req.item_id)
                 if req.requesting_department not in item.allowed_departments:
                     item.allowed_departments.append(req.requesting_department)
                     item.updated_at = _now_iso()
+                    pg_store.upsert_record(tenant_id, _MODULE, "item", item.item_id, item.model_dump(mode="json"))
             self._log(
                 tenant_id,
                 req.item_id,
@@ -199,10 +221,7 @@ class MarketplaceRepository:
         consumer_department: str,
     ) -> ConsumptionEvent:
         with self._lock:
-            item = self._items.get(item_id)
-            if item is None:
-                raise BusinessRuleViolation(f"Marketplace item '{item_id}' not found")
-            self._assert_tenant(item.tenant_id, tenant_id, item_id)
+            item = self._get_item_raw(tenant_id, item_id)
             if item.status == "retired":
                 raise BusinessRuleViolation(f"Retired item '{item_id}' cannot be consumed")
             if (
@@ -215,6 +234,7 @@ class MarketplaceRepository:
                 )
             item.consumption_count += 1
             item.updated_at = _now_iso()
+            pg_store.upsert_record(tenant_id, _MODULE, "item", item.item_id, item.model_dump(mode="json"))
             ev = ConsumptionEvent(
                 tenant_id=tenant_id,
                 item_id=item_id,
@@ -222,7 +242,7 @@ class MarketplaceRepository:
                 consumer_department=consumer_department,
                 version=item.version,
             )
-            self._events.append(ev)
+            pg_store.upsert_record(tenant_id, _MODULE, "consumption_event", ev.event_id, ev.model_dump(mode="json"))
             return ev.model_copy(deep=True)
 
     def deprecate(
@@ -234,14 +254,12 @@ class MarketplaceRepository:
         replacement_item_id: str | None = None,
     ) -> MarketplaceItem:
         with self._lock:
-            item = self._items.get(item_id)
-            if item is None:
-                raise BusinessRuleViolation(f"Marketplace item '{item_id}' not found")
-            self._assert_tenant(item.tenant_id, tenant_id, item_id)
+            item = self._get_item_raw(tenant_id, item_id)
             item.status = "deprecated"
             item.deprecation_reason = reason
             item.replacement_item_id = replacement_item_id
             item.updated_at = _now_iso()
+            pg_store.upsert_record(tenant_id, _MODULE, "item", item.item_id, item.model_dump(mode="json"))
             self._log(
                 tenant_id,
                 item_id,
@@ -253,8 +271,15 @@ class MarketplaceRepository:
 
     def analytics(self, tenant_id: str) -> dict[str, Any]:
         with self._lock:
-            items = [i for i in self._items.values() if i.tenant_id == tenant_id]
-            events = [e for e in self._events if e.tenant_id == tenant_id]
+            items = self.list_items(tenant_id)
+            events = [
+                e
+                for e in (
+                    ConsumptionEvent.model_validate(r)
+                    for r in pg_store.list_records(tenant_id, _MODULE, "consumption_event")
+                )
+                if e.tenant_id == tenant_id
+            ]
             by_type: dict[str, int] = {}
             by_dept: dict[str, int] = {}
             for i in items:

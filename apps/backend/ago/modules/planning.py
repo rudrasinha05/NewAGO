@@ -17,7 +17,10 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from ago.db import pg_store
 from ago.domain import BusinessRuleViolation, TenantIsolationViolation
+
+_MODULE = "planning"
 
 
 def _now_iso() -> str:
@@ -132,20 +135,52 @@ class QAFeedback(BaseModel):
     escalate_upward: bool = True
 
 
+def _fetch_any_tenant(record_kind: str, record_id: str) -> dict[str, Any] | None:
+    row = pg_store.fetch_one(
+        "SELECT payload FROM module_records WHERE module_name = %s AND record_kind = %s AND record_id = %s LIMIT 1",
+        (_MODULE, record_kind, str(record_id)),
+    )
+    return dict(row["payload"]) if row else None
+
+
 class PlanningRepository:
-    """Thread-safe tenant-scoped multi-level planning & task DAG repository."""
+    """Thread-safe tenant-scoped multi-level planning & task DAG repository (PostgreSQL-backed)."""
 
     def __init__(self) -> None:
         self._lock = threading.RLock()
-        self._plans: dict[str, PlanItem] = {}
-        self._tasks: dict[str, TaskNode] = {}
-        self._audit: list[PlanAuditEntry] = []
 
     def _assert_tenant(self, entity_tenant: str, tenant_id: str, entity_label: str) -> None:
         if entity_tenant != tenant_id:
             raise TenantIsolationViolation(
                 f"Cross-tenant access denied for {entity_label} (expected tenant={tenant_id})"
             )
+
+    def _get_plan_raw(self, tenant_id: str, plan_id: str) -> PlanItem:
+        data = pg_store.get_record(tenant_id, _MODULE, "plan", plan_id)
+        if data is None:
+            other = _fetch_any_tenant("plan", plan_id)
+            if other is not None:
+                self._assert_tenant(other.get("tenant_id", ""), tenant_id, plan_id)
+            raise BusinessRuleViolation(f"Plan '{plan_id}' not found")
+        return PlanItem.model_validate(data)
+
+    def _get_task_raw(self, tenant_id: str, task_id: str) -> TaskNode | None:
+        data = pg_store.get_record(tenant_id, _MODULE, "task", task_id)
+        if data is not None:
+            return TaskNode.model_validate(data)
+        other = _fetch_any_tenant("task", task_id)
+        if other is not None:
+            self._assert_tenant(other.get("tenant_id", ""), tenant_id, task_id)
+        return None
+
+    def _list_plan_tasks(self, tenant_id: str, plan_id: str) -> dict[str, TaskNode]:
+        rows = pg_store.list_records(tenant_id, _MODULE, "task")
+        out: dict[str, TaskNode] = {}
+        for r in rows:
+            t = TaskNode.model_validate(r)
+            if t.tenant_id == tenant_id and t.plan_id == plan_id:
+                out[t.task_id] = t
+        return out
 
     def _log(
         self,
@@ -155,29 +190,32 @@ class PlanningRepository:
         actor_id: str,
         details: dict[str, Any] | None = None,
     ) -> None:
-        self._audit.append(
-            PlanAuditEntry(
-                tenant_id=tenant_id,
-                entity_id=entity_id,
-                action=action,
-                actor_id=actor_id,
-                details=details or {},
-            )
+        entry = PlanAuditEntry(
+            tenant_id=tenant_id,
+            entity_id=entity_id,
+            action=action,
+            actor_id=actor_id,
+            details=details or {},
         )
+        pg_store.upsert_record(tenant_id, _MODULE, "audit", entry.audit_id, entry.model_dump(mode="json"))
 
     def create_plan(self, item: PlanItem, actor_id: str = "system") -> PlanItem:
         with self._lock:
             if item.parent_plan_id is not None:
-                parent = self._plans.get(item.parent_plan_id)
-                if parent is None:
+                parent_data = pg_store.get_record(item.tenant_id, _MODULE, "plan", item.parent_plan_id)
+                if parent_data is None:
+                    other = _fetch_any_tenant("plan", item.parent_plan_id)
+                    if other is not None:
+                        self._assert_tenant(other.get("tenant_id", ""), item.tenant_id, item.parent_plan_id)
                     raise BusinessRuleViolation(f"Parent plan '{item.parent_plan_id}' not found")
+                parent = PlanItem.model_validate(parent_data)
                 self._assert_tenant(parent.tenant_id, item.tenant_id, item.parent_plan_id)
                 if HORIZON_ORDER[item.horizon] < HORIZON_ORDER[parent.horizon]:
                     raise BusinessRuleViolation(
                         f"Child horizon '{item.horizon.value}' cannot be broader than "
                         f"parent horizon '{parent.horizon.value}'"
                     )
-            self._plans[item.plan_id] = item
+            pg_store.upsert_record(item.tenant_id, _MODULE, "plan", item.plan_id, item.model_dump(mode="json"))
             self._log(
                 item.tenant_id,
                 item.plan_id,
@@ -189,11 +227,7 @@ class PlanningRepository:
 
     def get_plan(self, tenant_id: str, plan_id: str) -> PlanItem:
         with self._lock:
-            plan = self._plans.get(plan_id)
-            if plan is None:
-                raise BusinessRuleViolation(f"Plan '{plan_id}' not found")
-            self._assert_tenant(plan.tenant_id, tenant_id, plan_id)
-            return plan.model_copy(deep=True)
+            return self._get_plan_raw(tenant_id, plan_id).model_copy(deep=True)
 
     def list_plans(
         self,
@@ -202,9 +236,10 @@ class PlanningRepository:
         status: str | None = None,
     ) -> list[PlanItem]:
         with self._lock:
+            rows = pg_store.list_records(tenant_id, _MODULE, "plan")
             results = [
-                p.model_copy(deep=True)
-                for p in self._plans.values()
+                p
+                for p in (PlanItem.model_validate(r) for r in rows)
                 if p.tenant_id == tenant_id
                 and (horizon is None or p.horizon == horizon)
                 and (status is None or p.status == status)
@@ -214,30 +249,21 @@ class PlanningRepository:
 
     def add_task(self, task: TaskNode, actor_id: str = "system") -> TaskNode:
         with self._lock:
-            plan = self._plans.get(task.plan_id)
-            if plan is None:
-                raise BusinessRuleViolation(f"Plan '{task.plan_id}' not found")
-            self._assert_tenant(plan.tenant_id, task.tenant_id, task.plan_id)
+            self._get_plan_raw(task.tenant_id, task.plan_id)
 
             for dep_id in task.dependencies:
                 if dep_id == task.task_id:
                     raise BusinessRuleViolation(f"Task '{task.task_id}' cannot depend on itself")
-                dep = self._tasks.get(dep_id)
+                dep = self._get_task_raw(task.tenant_id, dep_id)
                 if dep is None:
                     raise BusinessRuleViolation(f"Dependency task '{dep_id}' not found")
                 self._assert_tenant(dep.tenant_id, task.tenant_id, dep_id)
 
-            prev = self._tasks.get(task.task_id)
-            self._tasks[task.task_id] = task
-            try:
-                self._topological_sort(task.tenant_id, task.plan_id)
-            except BusinessRuleViolation:
-                if prev is None:
-                    self._tasks.pop(task.task_id, None)
-                else:
-                    self._tasks[task.task_id] = prev
-                raise
+            plan_tasks = self._list_plan_tasks(task.tenant_id, task.plan_id)
+            plan_tasks[task.task_id] = task
+            self._topological_sort_tasks(task.plan_id, plan_tasks)
 
+            pg_store.upsert_record(task.tenant_id, _MODULE, "task", task.task_id, task.model_dump(mode="json"))
             self._log(
                 task.tenant_id,
                 task.task_id,
@@ -247,12 +273,7 @@ class PlanningRepository:
             )
             return task.model_copy(deep=True)
 
-    def _topological_sort(self, tenant_id: str, plan_id: str) -> list[str]:
-        plan_tasks = {
-            tid: t
-            for tid, t in self._tasks.items()
-            if t.tenant_id == tenant_id and t.plan_id == plan_id
-        }
+    def _topological_sort_tasks(self, plan_id: str, plan_tasks: dict[str, TaskNode]) -> list[str]:
         indegree: dict[str, int] = {tid: 0 for tid in plan_tasks}
         adj: dict[str, list[str]] = {tid: [] for tid in plan_tasks}
 
@@ -278,15 +299,20 @@ class PlanningRepository:
             )
         return order
 
+    def _topological_sort(self, tenant_id: str, plan_id: str) -> list[str]:
+        plan_tasks = self._list_plan_tasks(tenant_id, plan_id)
+        return self._topological_sort_tasks(plan_id, plan_tasks)
+
     def get_dag_order(self, tenant_id: str, plan_id: str) -> dict[str, Any]:
         with self._lock:
-            self.get_plan(tenant_id, plan_id)
-            order = self._topological_sort(tenant_id, plan_id)
-            total_hours = sum(self._tasks[tid].estimated_hours for tid in order)
-            total_credits = sum(self._tasks[tid].estimated_credits for tid in order)
+            self._get_plan_raw(tenant_id, plan_id)
+            plan_tasks = self._list_plan_tasks(tenant_id, plan_id)
+            order = self._topological_sort_tasks(plan_id, plan_tasks)
+            total_hours = sum(plan_tasks[tid].estimated_hours for tid in order)
+            total_credits = sum(plan_tasks[tid].estimated_credits for tid in order)
             finish_hours: dict[str, float] = {}
             for tid in order:
-                task = self._tasks[tid]
+                task = plan_tasks[tid]
                 dep_max = max(
                     (finish_hours[d] for d in task.dependencies if d in finish_hours),
                     default=0.0,
@@ -304,20 +330,17 @@ class PlanningRepository:
 
     def safe_replan(self, req: ReplanRequest) -> ReplanResult:
         with self._lock:
-            plan = self._plans.get(req.plan_id)
-            if plan is None:
-                raise BusinessRuleViolation(f"Plan '{req.plan_id}' not found")
-            self._assert_tenant(plan.tenant_id, req.tenant_id, req.plan_id)
-
-            order = self._topological_sort(req.tenant_id, req.plan_id)
-            total_credits = sum(self._tasks[tid].estimated_credits for tid in order)
+            plan = self._get_plan_raw(req.tenant_id, req.plan_id)
+            plan_tasks = self._list_plan_tasks(req.tenant_id, req.plan_id)
+            order = self._topological_sort_tasks(req.plan_id, plan_tasks)
+            total_credits = sum(plan_tasks[tid].estimated_credits for tid in order)
             conflicts: list[str] = []
             deferred: list[str] = []
             running_credits = 0.0
             blocked_set = set(req.blocked_dates)
 
             for tid in order:
-                task = self._tasks[tid]
+                task = plan_tasks[tid]
                 if task.due_date and task.due_date in blocked_set:
                     conflicts.append(
                         f"Task '{tid}' due date '{task.due_date}' falls on blocked calendar date"
@@ -344,6 +367,7 @@ class PlanningRepository:
             plan.status = "replanned" if safe else "needs_review"
             plan.allocated_credits = round(running_credits, 2)
             plan.updated_at = _now_iso()
+            pg_store.upsert_record(plan.tenant_id, _MODULE, "plan", plan.plan_id, plan.model_dump(mode="json"))
 
             self._log(
                 req.tenant_id,
@@ -371,10 +395,7 @@ class PlanningRepository:
 
     def submit_qa_feedback(self, feedback: QAFeedback) -> list[str]:
         with self._lock:
-            plan = self._plans.get(feedback.plan_id)
-            if plan is None:
-                raise BusinessRuleViolation(f"Plan '{feedback.plan_id}' not found")
-            self._assert_tenant(plan.tenant_id, feedback.tenant_id, feedback.plan_id)
+            plan = self._get_plan_raw(feedback.tenant_id, feedback.plan_id)
 
             updated_ids: list[str] = []
             current: PlanItem | None = plan
@@ -389,6 +410,7 @@ class PlanningRepository:
                 if is_risk:
                     current.qa_risk_flag = True
                 current.updated_at = _now_iso()
+                pg_store.upsert_record(current.tenant_id, _MODULE, "plan", current.plan_id, current.model_dump(mode="json"))
                 updated_ids.append(current.plan_id)
                 self._log(
                     feedback.tenant_id,
@@ -404,8 +426,11 @@ class PlanningRepository:
                 )
                 if not feedback.escalate_upward or current.parent_plan_id is None:
                     break
-                parent = self._plans.get(current.parent_plan_id)
-                if parent is None or parent.tenant_id != feedback.tenant_id:
+                parent_data = pg_store.get_record(feedback.tenant_id, _MODULE, "plan", current.parent_plan_id)
+                if parent_data is None:
+                    break
+                parent = PlanItem.model_validate(parent_data)
+                if parent.tenant_id != feedback.tenant_id:
                     break
                 current = parent
 
@@ -413,9 +438,10 @@ class PlanningRepository:
 
     def list_audit(self, tenant_id: str, entity_id: str | None = None) -> list[PlanAuditEntry]:
         with self._lock:
+            rows = pg_store.list_records(tenant_id, _MODULE, "audit")
             return [
-                a.model_copy(deep=True)
-                for a in self._audit
+                a
+                for a in (PlanAuditEntry.model_validate(r) for r in rows)
                 if a.tenant_id == tenant_id and (entity_id is None or a.entity_id == entity_id)
             ]
 

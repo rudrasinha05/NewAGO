@@ -15,7 +15,10 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from ago.db import pg_store
 from ago.domain import BusinessRuleViolation
+
+_MODULE = "analytics"
 
 
 def _now_iso() -> str:
@@ -58,17 +61,24 @@ class ScheduledReportDefinition(BaseModel):
 
 
 class AnalyticsRepository:
-    """Thread-safe tenant-scoped KPI analytics & anomaly detection repository."""
+    """Thread-safe tenant-scoped KPI analytics & anomaly detection repository (PostgreSQL-backed)."""
 
     def __init__(self) -> None:
         self._lock = threading.RLock()
-        self._metrics: list[AnalyticsMetric] = []
-        self._reports: dict[str, ScheduledReportDefinition] = {}
 
     def record_metric(self, metric: AnalyticsMetric) -> AnalyticsMetric:
         with self._lock:
-            self._metrics.append(metric.model_copy(deep=True))
+            record_id = _new_id("ana-met")
+            pg_store.upsert_record(metric.tenant_id, _MODULE, "metric", record_id, metric.model_dump(mode="json"))
             return metric.model_copy(deep=True)
+
+    def _list_metrics(self, tenant_id: str) -> list[AnalyticsMetric]:
+        rows = pg_store.list_records(tenant_id, _MODULE, "metric")
+        return [
+            m
+            for m in (AnalyticsMetric.model_validate(r) for r in rows)
+            if m.tenant_id == tenant_id
+        ]
 
     def compute_kpis(
         self,
@@ -80,9 +90,8 @@ class AnalyticsRepository:
         with self._lock:
             filtered = [
                 m
-                for m in self._metrics
-                if m.tenant_id == tenant_id
-                and (domain is None or m.domain == domain)
+                for m in self._list_metrics(tenant_id)
+                if (domain is None or m.domain == domain)
                 and (metric_name is None or m.metric_name == metric_name)
             ]
             grouped: dict[str, list[AnalyticsMetric]] = {}
@@ -124,8 +133,8 @@ class AnalyticsRepository:
         with self._lock:
             series = [
                 m
-                for m in self._metrics
-                if m.tenant_id == tenant_id and m.metric_name == metric_name
+                for m in self._list_metrics(tenant_id)
+                if m.metric_name == metric_name
             ]
             if len(series) < 3:
                 return {
@@ -166,12 +175,17 @@ class AnalyticsRepository:
         with self._lock:
             if not report.metric_names:
                 raise BusinessRuleViolation("Scheduled report must include at least one metric name")
-            self._reports[report.report_id] = report
+            pg_store.upsert_record(report.tenant_id, _MODULE, "report", report.report_id, report.model_dump(mode="json"))
             return report.model_copy(deep=True)
 
     def list_reports(self, tenant_id: str) -> list[ScheduledReportDefinition]:
         with self._lock:
-            return [r.model_copy(deep=True) for r in self._reports.values() if r.tenant_id == tenant_id]
+            rows = pg_store.list_records(tenant_id, _MODULE, "report")
+            return [
+                r
+                for r in (ScheduledReportDefinition.model_validate(x) for x in rows)
+                if r.tenant_id == tenant_id
+            ]
 
 
 _default_repo = AnalyticsRepository()

@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import uuid
 from typing import Any, Optional
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
+from ago.db import pg_store
 from ago.qa import (
     DockerSandboxRunner,
     IndependentAIQAReviewer,
@@ -19,6 +21,8 @@ from ago.qa import (
 
 router = APIRouter(prefix="/qa", tags=["qa"])
 
+_MODULE = "qa"
+_DEFAULT_TENANT = "default-tenant"
 _sandbox_runner = DockerSandboxRunner()
 _ai_reviewer = IndependentAIQAReviewer()
 _acceptance_evaluator = ProductAcceptanceEvaluator()
@@ -64,8 +68,11 @@ def sandbox_status() -> dict[str, Any]:
 
 @router.get("/sandbox/runs")
 def list_sandbox_runs(project_id: Optional[str] = None) -> list[dict[str, Any]]:
-    """List recorded isolated Docker sandbox execution receipts."""
-    return [r.model_dump(mode="json") for r in _sandbox_runner.list_runs(project_id=project_id)]
+    """List recorded isolated Docker sandbox execution receipts from PostgreSQL."""
+    rows = pg_store.list_all_tenant_records(_MODULE, "sandbox_run")
+    if project_id:
+        return [r for r in rows if str(r.get("project_id") or "") == project_id]
+    return rows
 
 
 @router.post("/sandbox/run")
@@ -84,13 +91,19 @@ def run_sandbox_tests(req: SandboxRunRequest) -> dict[str, Any]:
         )
     except Exception as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    return receipt.model_dump(mode="json")
+    data = receipt.model_dump(mode="json")
+    run_id = str(data.get("run_id") or f"run-{uuid.uuid4().hex[:12]}")
+    pg_store.upsert_record(req.tenant_id, _MODULE, "sandbox_run", run_id, data)
+    return data
 
 
 @router.get("/reviews")
 def list_qa_reviews(project_id: Optional[str] = None) -> list[dict[str, Any]]:
-    """List independent AI QA stage review receipts."""
-    return [r.model_dump(mode="json") for r in _ai_reviewer.list_reviews(project_id=project_id)]
+    """List independent AI QA stage review receipts from PostgreSQL."""
+    rows = pg_store.list_all_tenant_records(_MODULE, "review")
+    if project_id:
+        return [r for r in rows if str(r.get("project_id") or "") == project_id]
+    return rows
 
 
 @router.post("/reviews")
@@ -115,13 +128,19 @@ def run_independent_qa_review(req: IndependentReviewRequest) -> dict[str, Any]:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    return receipt.model_dump(mode="json")
+    data = receipt.model_dump(mode="json")
+    review_id = str(data.get("review_id") or data.get("receipt_id") or f"rev-{uuid.uuid4().hex[:12]}")
+    pg_store.upsert_record(req.tenant_id, _MODULE, "review", review_id, data)
+    return data
 
 
 @router.get("/acceptances")
 def list_acceptances(project_id: Optional[str] = None) -> list[dict[str, Any]]:
-    """List final product acceptance receipts."""
-    return [a.model_dump(mode="json") for a in _acceptance_evaluator.list_acceptances(project_id=project_id)]
+    """List final product acceptance receipts from PostgreSQL."""
+    rows = pg_store.list_all_tenant_records(_MODULE, "acceptance")
+    if project_id:
+        return [r for r in rows if str(r.get("project_id") or "") == project_id]
+    return rows
 
 
 @router.post("/acceptances/{acceptance_id}/decision")
@@ -137,13 +156,19 @@ def record_founder_release_decision(acceptance_id: str, req: FounderReleaseDecis
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    return receipt.model_dump(mode="json")
+    data = receipt.model_dump(mode="json")
+    tenant_id = str(data.get("tenant_id") or _DEFAULT_TENANT)
+    pg_store.upsert_record(tenant_id, _MODULE, "acceptance", acceptance_id, data)
+    return data
 
 
 @router.get("/repairs")
 def list_repairs(project_id: Optional[str] = None) -> list[dict[str, Any]]:
-    """List source-only repair attempt receipts."""
-    return [r.model_dump(mode="json") for r in _repair_coordinator.list_repairs(project_id=project_id)]
+    """List source-only repair attempt receipts from PostgreSQL."""
+    rows = pg_store.list_all_tenant_records(_MODULE, "repair")
+    if project_id:
+        return [r for r in rows if str(r.get("project_id") or "") == project_id]
+    return rows
 
 
 __all__ = ["router"]

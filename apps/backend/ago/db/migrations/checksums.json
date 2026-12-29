@@ -12,6 +12,7 @@
     "009_memory_and_knowledge_graph.sql": "ca003ab40c1677a526a1304df807cde23619f06f18b27922dede779e14e93e6b",
     "010_outbox_and_audit.sql": "d3031c5b35cac8da7515b476c7c7931d55c2c0db5c05881490e9df1906767e27",
     "011_economics_and_marketplace.sql": "b5f44ba528f62d5914222f4af8d0723dbdff8fd8121c5b7217790bc734bb0a2c",
-    "012_calendar_and_digital_twin.sql": "f88e2325552830b7c41c1f670bc82b6e5fd1aeeddf770a20058b6b4b92dd1d83"
+    "012_calendar_and_digital_twin.sql": "f88e2325552830b7c41c1f670bc82b6e5fd1aeeddf770a20058b6b4b92dd1d83",
+    "013_extra_module_tables.sql": "e45077da2186603a71fd9fe8811573bee39d2d5913fe6b91a07f1af9f779d1f9"
   }
 }

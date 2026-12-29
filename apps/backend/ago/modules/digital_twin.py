@@ -15,7 +15,10 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from ago.db import pg_store
 from ago.domain import BusinessRuleViolation, TenantIsolationViolation
+
+_MODULE = "digital_twin"
 
 
 def _now_iso() -> str:
@@ -86,33 +89,39 @@ def _clamp(val: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, val))
 
 
+def _fetch_any_tenant(record_kind: str, record_id: str) -> dict[str, Any] | None:
+    row = pg_store.fetch_one(
+        "SELECT payload FROM module_records WHERE module_name = %s AND record_kind = %s AND record_id = %s LIMIT 1",
+        (_MODULE, record_kind, str(record_id)),
+    )
+    return dict(row["payload"]) if row else None
+
+
 class DigitalTwinRepository:
-    """Thread-safe tenant-scoped read-only simulation repository."""
+    """Thread-safe tenant-scoped read-only simulation repository (PostgreSQL-backed)."""
 
     def __init__(self) -> None:
         self._lock = threading.RLock()
-        self._snapshots: dict[str, EvidenceSnapshot] = {}
-        self._results: dict[str, SimulationResult] = {}
-        self._audit: list[DigitalTwinAuditEntry] = []
 
     def _assert_tenant(self, entity_tenant: str, tenant_id: str, label: str) -> None:
         if entity_tenant != tenant_id:
             raise TenantIsolationViolation(f"Cross-tenant access denied for {label}")
 
     def _log(self, tenant_id: str, entity_id: str, action: str, actor_id: str, details: dict[str, Any]) -> None:
-        self._audit.append(
-            DigitalTwinAuditEntry(
-                tenant_id=tenant_id,
-                entity_id=entity_id,
-                action=action,
-                actor_id=actor_id,
-                details=details,
-            )
+        entry = DigitalTwinAuditEntry(
+            tenant_id=tenant_id,
+            entity_id=entity_id,
+            action=action,
+            actor_id=actor_id,
+            details=details,
         )
+        pg_store.upsert_record(tenant_id, _MODULE, "audit", entry.audit_id, entry.model_dump(mode="json"))
 
     def create_snapshot(self, snapshot: EvidenceSnapshot) -> EvidenceSnapshot:
         with self._lock:
-            self._snapshots[snapshot.snapshot_id] = snapshot
+            pg_store.upsert_record(
+                snapshot.tenant_id, _MODULE, "snapshot", snapshot.snapshot_id, snapshot.model_dump(mode="json")
+            )
             self._log(
                 snapshot.tenant_id,
                 snapshot.snapshot_id,
@@ -124,15 +133,24 @@ class DigitalTwinRepository:
 
     def list_snapshots(self, tenant_id: str) -> list[EvidenceSnapshot]:
         with self._lock:
-            return [s.model_copy(deep=True) for s in self._snapshots.values() if s.tenant_id == tenant_id]
+            rows = pg_store.list_records(tenant_id, _MODULE, "snapshot")
+            return [
+                s
+                for s in (EvidenceSnapshot.model_validate(r) for r in rows)
+                if s.tenant_id == tenant_id
+            ]
 
     def simulate(self, scenario: SimulationScenario) -> SimulationResult:
         with self._lock:
             snap: EvidenceSnapshot | None = None
             if scenario.snapshot_id is not None:
-                snap = self._snapshots.get(scenario.snapshot_id)
-                if snap is None:
+                snap_data = pg_store.get_record(scenario.tenant_id, _MODULE, "snapshot", scenario.snapshot_id)
+                if snap_data is None:
+                    other = _fetch_any_tenant("snapshot", scenario.snapshot_id)
+                    if other is not None:
+                        self._assert_tenant(other.get("tenant_id", ""), scenario.tenant_id, scenario.snapshot_id)
                     raise BusinessRuleViolation(f"Snapshot '{scenario.snapshot_id}' not found")
+                snap = EvidenceSnapshot.model_validate(snap_data)
                 self._assert_tenant(snap.tenant_id, scenario.tenant_id, scenario.snapshot_id)
 
             base_hc = snap.headcount if snap else int(scenario.parameters.get("base_headcount", 10))
@@ -197,7 +215,7 @@ class DigitalTwinRepository:
                 assumptions=assumptions,
                 warnings=warnings,
             )
-            self._results[result.result_id] = result
+            pg_store.upsert_record(scenario.tenant_id, _MODULE, "result", result.result_id, result.model_dump(mode="json"))
             self._log(
                 scenario.tenant_id,
                 result.result_id,
@@ -215,13 +233,18 @@ class DigitalTwinRepository:
         approve: bool,
     ) -> SimulationResult:
         with self._lock:
-            res = self._results.get(result_id)
-            if res is None:
+            data = pg_store.get_record(tenant_id, _MODULE, "result", result_id)
+            if data is None:
+                other = _fetch_any_tenant("result", result_id)
+                if other is not None:
+                    self._assert_tenant(other.get("tenant_id", ""), tenant_id, result_id)
                 raise BusinessRuleViolation(f"Simulation result '{result_id}' not found")
+            res = SimulationResult.model_validate(data)
             self._assert_tenant(res.tenant_id, tenant_id, result_id)
             res.human_auth_status = "approved_for_plan" if approve else "rejected"
             res.authorized_by = human_actor_id
             res.authorized_at = _now_iso()
+            pg_store.upsert_record(tenant_id, _MODULE, "result", res.result_id, res.model_dump(mode="json"))
             self._log(
                 tenant_id,
                 result_id,
@@ -233,7 +256,12 @@ class DigitalTwinRepository:
 
     def list_results(self, tenant_id: str) -> list[SimulationResult]:
         with self._lock:
-            return [r.model_copy(deep=True) for r in self._results.values() if r.tenant_id == tenant_id]
+            rows = pg_store.list_records(tenant_id, _MODULE, "result")
+            return [
+                r
+                for r in (SimulationResult.model_validate(x) for x in rows)
+                if r.tenant_id == tenant_id
+            ]
 
 
 _default_repo = DigitalTwinRepository()

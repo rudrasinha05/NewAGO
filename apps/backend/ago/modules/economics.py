@@ -16,7 +16,10 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from ago.db import pg_store
 from ago.domain import BusinessRuleViolation, TenantIsolationViolation
+
+_MODULE = "economics"
 
 
 def _now_iso() -> str:
@@ -88,19 +91,41 @@ class EconomicsAuditEntry(BaseModel):
     timestamp: str = Field(default_factory=_now_iso)
 
 
+def _fetch_any_tenant(record_kind: str, record_id: str) -> dict[str, Any] | None:
+    row = pg_store.fetch_one(
+        "SELECT payload FROM module_records WHERE module_name = %s AND record_kind = %s AND record_id = %s LIMIT 1",
+        (_MODULE, record_kind, str(record_id)),
+    )
+    return dict(row["payload"]) if row else None
+
+
 class EconomicsRepository:
-    """Thread-safe tenant-scoped economics repository."""
+    """Thread-safe tenant-scoped economics repository (PostgreSQL-backed)."""
 
     def __init__(self) -> None:
         self._lock = threading.RLock()
-        self._accounts: dict[str, VirtualCreditAccount] = {}
-        self._ledger: list[CreditLedgerEntry] = []
-        self._financial_records: dict[str, RealFinancialRecord] = {}
-        self._audit: list[EconomicsAuditEntry] = []
 
     def _assert_tenant(self, entity_tenant: str, tenant_id: str, label: str) -> None:
         if entity_tenant != tenant_id:
             raise TenantIsolationViolation(f"Cross-tenant access denied for {label}")
+
+    def _get_account_raw(self, tenant_id: str, account_id: str) -> VirtualCreditAccount:
+        data = pg_store.get_record(tenant_id, _MODULE, "account", account_id)
+        if data is None:
+            other = _fetch_any_tenant("account", account_id)
+            if other is not None:
+                self._assert_tenant(other.get("tenant_id", ""), tenant_id, account_id)
+            raise BusinessRuleViolation(f"Virtual credit account '{account_id}' not found")
+        return VirtualCreditAccount.model_validate(data)
+
+    def _get_financial_raw(self, tenant_id: str, record_id: str) -> RealFinancialRecord:
+        data = pg_store.get_record(tenant_id, _MODULE, "financial_record", record_id)
+        if data is None:
+            other = _fetch_any_tenant("financial_record", record_id)
+            if other is not None:
+                self._assert_tenant(other.get("tenant_id", ""), tenant_id, record_id)
+            raise BusinessRuleViolation(f"Financial record '{record_id}' not found")
+        return RealFinancialRecord.model_validate(data)
 
     def _log(
         self,
@@ -110,21 +135,22 @@ class EconomicsRepository:
         is_real_money: bool,
         details: dict[str, Any],
     ) -> None:
-        self._audit.append(
-            EconomicsAuditEntry(
-                tenant_id=tenant_id,
-                action=action,
-                actor_id=actor_id,
-                is_real_money=is_real_money,
-                details=details,
-            )
+        entry = EconomicsAuditEntry(
+            tenant_id=tenant_id,
+            action=action,
+            actor_id=actor_id,
+            is_real_money=is_real_money,
+            details=details,
         )
+        pg_store.upsert_record(tenant_id, _MODULE, "audit", entry.audit_id, entry.model_dump(mode="json"))
 
     def create_account(
         self, account: VirtualCreditAccount, actor_id: str = "system"
     ) -> VirtualCreditAccount:
         with self._lock:
-            self._accounts[account.account_id] = account
+            pg_store.upsert_record(
+                account.tenant_id, _MODULE, "account", account.account_id, account.model_dump(mode="json")
+            )
             self._log(
                 account.tenant_id,
                 "virtual_account_created",
@@ -141,27 +167,28 @@ class EconomicsRepository:
 
     def get_account(self, tenant_id: str, account_id: str) -> VirtualCreditAccount:
         with self._lock:
-            acc = self._accounts.get(account_id)
-            if acc is None:
-                raise BusinessRuleViolation(f"Virtual credit account '{account_id}' not found")
-            self._assert_tenant(acc.tenant_id, tenant_id, account_id)
-            return acc.model_copy(deep=True)
+            return self._get_account_raw(tenant_id, account_id).model_copy(deep=True)
 
     def get_or_create_account(self, tenant_id: str, account_id: str) -> VirtualCreditAccount:
         with self._lock:
-            acc = self._accounts.get(account_id)
-            if acc is not None:
+            data = pg_store.get_record(tenant_id, _MODULE, "account", account_id)
+            if data is not None:
+                acc = VirtualCreditAccount.model_validate(data)
                 self._assert_tenant(acc.tenant_id, tenant_id, account_id)
                 return acc.model_copy(deep=True)
+            other = _fetch_any_tenant("account", account_id)
+            if other is not None:
+                self._assert_tenant(other.get("tenant_id", ""), tenant_id, account_id)
             created = VirtualCreditAccount(account_id=account_id, tenant_id=tenant_id)
-            self._accounts[account_id] = created
+            pg_store.upsert_record(tenant_id, _MODULE, "account", account_id, created.model_dump(mode="json"))
             return created.model_copy(deep=True)
 
     def list_accounts(self, tenant_id: str, scope: str | None = None) -> list[VirtualCreditAccount]:
         with self._lock:
+            rows = pg_store.list_records(tenant_id, _MODULE, "account")
             return [
-                a.model_copy(deep=True)
-                for a in self._accounts.values()
+                a
+                for a in (VirtualCreditAccount.model_validate(r) for r in rows)
                 if a.tenant_id == tenant_id and (scope is None or a.scope == scope)
             ]
 
@@ -181,11 +208,13 @@ class EconomicsRepository:
             raise BusinessRuleViolation("Debit and credit accounts must differ")
 
         with self._lock:
-            debit = self._accounts.get(debit_account_id)
-            credit = self._accounts.get(credit_account_id)
-            if debit is None:
+            try:
+                debit = self._get_account_raw(tenant_id, debit_account_id)
+            except BusinessRuleViolation:
                 raise BusinessRuleViolation(f"Debit account '{debit_account_id}' not found")
-            if credit is None:
+            try:
+                credit = self._get_account_raw(tenant_id, credit_account_id)
+            except BusinessRuleViolation:
                 raise BusinessRuleViolation(f"Credit account '{credit_account_id}' not found")
             self._assert_tenant(debit.tenant_id, tenant_id, debit_account_id)
             self._assert_tenant(credit.tenant_id, tenant_id, credit_account_id)
@@ -211,6 +240,9 @@ class EconomicsRepository:
             credit.balance = round(credit.balance + amount, 4)
             credit.updated_at = _now_iso()
 
+            pg_store.upsert_record(tenant_id, _MODULE, "account", debit.account_id, debit.model_dump(mode="json"))
+            pg_store.upsert_record(tenant_id, _MODULE, "account", credit.account_id, credit.model_dump(mode="json"))
+
             entry = CreditLedgerEntry(
                 tenant_id=tenant_id,
                 debit_account_id=debit_account_id,
@@ -220,13 +252,13 @@ class EconomicsRepository:
                 reference_id=reference_id,
                 actor_id=actor_id,
             )
-            self._ledger.append(entry)
+            pg_store.upsert_record(tenant_id, _MODULE, "ledger", entry.entry_id, entry.model_dump(mode="json"))
             self._log(
                 tenant_id,
                 "virtual_credit_transfer",
                 actor_id,
                 False,
-                entry.model_dump(),
+                entry.model_dump(mode="json"),
             )
             return entry.model_copy(deep=True)
 
@@ -255,7 +287,9 @@ class EconomicsRepository:
                 raise BusinessRuleViolation(
                     "Authentic financial records require a non-empty source_document_ref"
                 )
-            self._financial_records[record.record_id] = record
+            pg_store.upsert_record(
+                record.tenant_id, _MODULE, "financial_record", record.record_id, record.model_dump(mode="json")
+            )
             self._log(
                 record.tenant_id,
                 f"real_{record.record_type}_recorded",
@@ -274,12 +308,10 @@ class EconomicsRepository:
         self, tenant_id: str, record_id: str, verifier_id: str
     ) -> RealFinancialRecord:
         with self._lock:
-            rec = self._financial_records.get(record_id)
-            if rec is None:
-                raise BusinessRuleViolation(f"Financial record '{record_id}' not found")
-            self._assert_tenant(rec.tenant_id, tenant_id, record_id)
+            rec = self._get_financial_raw(tenant_id, record_id)
             rec.verified = True
             rec.verified_by = verifier_id
+            pg_store.upsert_record(tenant_id, _MODULE, "financial_record", rec.record_id, rec.model_dump(mode="json"))
             self._log(
                 tenant_id,
                 "real_financial_verified",
@@ -291,8 +323,9 @@ class EconomicsRepository:
 
     def compute_summary(self, tenant_id: str) -> dict[str, Any]:
         with self._lock:
-            accounts = [a for a in self._accounts.values() if a.tenant_id == tenant_id]
-            records = [r for r in self._financial_records.values() if r.tenant_id == tenant_id]
+            accounts = self.list_accounts(tenant_id)
+            records = self.list_financial_records(tenant_id)
+            ledger = self.list_ledger(tenant_id)
             real_revenue = sum(r.amount for r in records if r.record_type == "revenue")
             real_expenses = sum(r.amount for r in records if r.record_type == "expense")
             real_invoices = sum(r.amount for r in records if r.record_type == "invoice")
@@ -308,7 +341,7 @@ class EconomicsRepository:
                     "account_count": len(accounts),
                     "total_balance": round(sum(a.balance for a in accounts), 2),
                     "total_spent_this_period": round(sum(a.spent_this_period for a in accounts), 2),
-                    "ledger_entries": sum(1 for e in self._ledger if e.tenant_id == tenant_id),
+                    "ledger_entries": len(ledger),
                 },
                 "real_financials": {
                     "is_real_money": True,
@@ -323,11 +356,21 @@ class EconomicsRepository:
 
     def list_ledger(self, tenant_id: str) -> list[CreditLedgerEntry]:
         with self._lock:
-            return [e.model_copy(deep=True) for e in self._ledger if e.tenant_id == tenant_id]
+            rows = pg_store.list_records(tenant_id, _MODULE, "ledger")
+            return [
+                e
+                for e in (CreditLedgerEntry.model_validate(r) for r in rows)
+                if e.tenant_id == tenant_id
+            ]
 
     def list_financial_records(self, tenant_id: str) -> list[RealFinancialRecord]:
         with self._lock:
-            return [r.model_copy(deep=True) for r in self._financial_records.values() if r.tenant_id == tenant_id]
+            rows = pg_store.list_records(tenant_id, _MODULE, "financial_record")
+            return [
+                r
+                for r in (RealFinancialRecord.model_validate(x) for x in rows)
+                if r.tenant_id == tenant_id
+            ]
 
 
 _default_repo = EconomicsRepository()

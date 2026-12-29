@@ -18,7 +18,10 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from ago.db import pg_store
 from ago.domain import BusinessRuleViolation, TenantIsolationViolation
+
+_MODULE = "api_platform"
 
 
 def _now_iso() -> str:
@@ -126,16 +129,19 @@ class TokenBucket:
         return False, round(self.tokens, 2)
 
 
+def _fetch_any_tenant(record_kind: str, record_id: str) -> dict[str, Any] | None:
+    row = pg_store.fetch_one(
+        "SELECT payload FROM module_records WHERE module_name = %s AND record_kind = %s AND record_id = %s LIMIT 1",
+        (_MODULE, record_kind, str(record_id)),
+    )
+    return dict(row["payload"]) if row else None
+
+
 class APIPlatformRepository:
-    """Thread-safe tenant-scoped API platform repository."""
+    """Thread-safe tenant-scoped API platform repository (PostgreSQL-backed)."""
 
     def __init__(self) -> None:
         self._lock = threading.RLock()
-        self._endpoints: dict[str, APIEndpointRegistration] = {}
-        self._keys: dict[str, APIKeyRecord] = {}
-        self._webhooks: dict[str, WebhookSubscription] = {}
-        self._webhook_secrets: dict[str, str] = {}
-        self._deliveries: list[WebhookDeliveryAttempt] = []
         self._buckets: dict[str, TokenBucket] = {}
 
     def _assert_tenant(self, entity_tenant: str, tenant_id: str, label: str) -> None:
@@ -144,14 +150,17 @@ class APIPlatformRepository:
 
     def register_endpoint(self, endpoint: APIEndpointRegistration) -> APIEndpointRegistration:
         with self._lock:
-            self._endpoints[endpoint.endpoint_id] = endpoint
+            pg_store.upsert_record(
+                endpoint.tenant_id, _MODULE, "endpoint", endpoint.endpoint_id, endpoint.model_dump(mode="json")
+            )
             return endpoint.model_copy(deep=True)
 
     def list_endpoints(self, tenant_id: str, version: str | None = None) -> list[APIEndpointRegistration]:
         with self._lock:
+            rows = pg_store.list_records(tenant_id, _MODULE, "endpoint")
             return [
-                e.model_copy(deep=True)
-                for e in self._endpoints.values()
+                e
+                for e in (APIEndpointRegistration.model_validate(r) for r in rows)
                 if e.tenant_id == tenant_id and (version is None or e.version == version)
             ]
 
@@ -169,7 +178,7 @@ class APIPlatformRepository:
             created_by=created_by,
         )
         with self._lock:
-            self._keys[record.key_id] = record
+            pg_store.upsert_record(tenant_id, _MODULE, "api_key", record.key_id, record.model_dump(mode="json"))
         return {
             "key_id": record.key_id,
             "name": record.name,
@@ -181,18 +190,24 @@ class APIPlatformRepository:
 
     def revoke_api_key(self, tenant_id: str, key_id: str) -> APIKeyRecord:
         with self._lock:
-            rec = self._keys.get(key_id)
-            if rec is None:
+            data = pg_store.get_record(tenant_id, _MODULE, "api_key", key_id)
+            if data is None:
+                other = _fetch_any_tenant("api_key", key_id)
+                if other is not None:
+                    self._assert_tenant(other.get("tenant_id", ""), tenant_id, key_id)
                 raise BusinessRuleViolation(f"API key '{key_id}' not found")
-            self._assert_tenant(rec.tenant_id, tenant_id, key_id)
+            rec = APIKeyRecord.model_validate(data)
             rec.revoked = True
             rec.revoked_at = _now_iso()
+            pg_store.upsert_record(tenant_id, _MODULE, "api_key", rec.key_id, rec.model_dump(mode="json"))
             return rec.model_copy(deep=True)
 
     def verify_api_key(self, raw_key: str, required_scope: str | None = None) -> dict[str, Any]:
         digest = _hash_key(raw_key)
         with self._lock:
-            for rec in self._keys.values():
+            rows = pg_store.list_all_tenant_records(_MODULE, "api_key")
+            for row in rows:
+                rec = APIKeyRecord.model_validate(row)
                 if hmac.compare_digest(rec.key_hash, digest):
                     if rec.revoked:
                         return {"valid": False, "reason": "revoked"}
@@ -217,8 +232,10 @@ class APIPlatformRepository:
             signing_secret_hash=_hash_key(raw_secret),
         )
         with self._lock:
-            self._webhooks[sub.webhook_id] = sub
-            self._webhook_secrets[sub.webhook_id] = raw_secret
+            pg_store.upsert_record(tenant_id, _MODULE, "webhook", sub.webhook_id, sub.model_dump(mode="json"))
+            pg_store.upsert_record(
+                tenant_id, _MODULE, "webhook_secret", sub.webhook_id, {"secret": raw_secret}
+            )
         return {
             "webhook_id": sub.webhook_id,
             "target_url": sub.target_url,
@@ -231,13 +248,19 @@ class APIPlatformRepository:
         self, tenant_id: str, webhook_id: str, event_type: str, body: str
     ) -> WebhookDeliveryAttempt:
         with self._lock:
-            sub = self._webhooks.get(webhook_id)
-            if sub is None:
+            sub_data = pg_store.get_record(tenant_id, _MODULE, "webhook", webhook_id)
+            if sub_data is None:
+                other = _fetch_any_tenant("webhook", webhook_id)
+                if other is not None:
+                    self._assert_tenant(other.get("tenant_id", ""), tenant_id, webhook_id)
                 raise BusinessRuleViolation(f"Webhook '{webhook_id}' not found")
+            sub = WebhookSubscription.model_validate(sub_data)
             self._assert_tenant(sub.tenant_id, tenant_id, webhook_id)
+            sec_data = pg_store.get_record(tenant_id, _MODULE, "webhook_secret", webhook_id)
+            if sec_data is None or "secret" not in sec_data:
+                raise BusinessRuleViolation(f"Signing secret for webhook '{webhook_id}' not found")
             ts = int(time.time())
-            secret = self._webhook_secrets[webhook_id]
-            sig = sign_webhook_payload(secret, ts, body)
+            sig = sign_webhook_payload(sec_data["secret"], ts, body)
             attempt = WebhookDeliveryAttempt(
                 tenant_id=tenant_id,
                 webhook_id=webhook_id,
@@ -246,7 +269,9 @@ class APIPlatformRepository:
                 signature=sig,
                 body=body,
             )
-            self._deliveries.append(attempt)
+            pg_store.upsert_record(
+                tenant_id, _MODULE, "webhook_delivery", attempt.delivery_id, attempt.model_dump(mode="json")
+            )
             return attempt.model_copy(deep=True)
 
     def check_rate_limit(

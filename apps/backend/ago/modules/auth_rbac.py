@@ -23,6 +23,7 @@ from typing import Any, Dict, List, Optional, Protocol, Set
 
 from pydantic import BaseModel, Field
 
+from ago.db import pg_store
 from ago.domain.primitives import (
     BusinessRuleViolation,
     DomainException,
@@ -445,6 +446,87 @@ class InMemoryAuthRepository:
             return [e.model_copy(deep=True) for e in self._audit if e.tenant_id == tenant_id]
 
 
+class PostgresAuthRepository:
+    """PostgreSQL-backed Auth & RBAC repository implementing AuthRepositoryProtocol."""
+
+    MODULE = "auth_rbac"
+
+    def save_user(self, user: UserRecord) -> UserRecord:
+        existing_users = self.list_users_for_tenant(user.tenant_id)
+        for existing in existing_users:
+            if existing.username.lower() == user.username.lower() and existing.user_id != user.user_id:
+                raise BusinessRuleViolation(
+                    f"Username '{user.username}' already exists in tenant '{user.tenant_id}'.",
+                    code="username_taken",
+                )
+        pg_store.upsert_record(
+            user.tenant_id,
+            self.MODULE,
+            "user",
+            user.user_id,
+            user.model_dump(mode="json"),
+        )
+        return user.model_copy(deep=True)
+
+    def get_user_by_id(self, user_id: str) -> Optional[UserRecord]:
+        row = pg_store.fetch_one(
+            """
+            SELECT payload FROM module_records
+            WHERE module_name = %s AND record_kind = 'user' AND record_id = %s
+            LIMIT 1
+            """,
+            (self.MODULE, str(user_id)),
+        )
+        return UserRecord.model_validate(row["payload"]) if row else None
+
+    def get_user_by_username(self, tenant_id: str, username: str) -> Optional[UserRecord]:
+        target = username.lower()
+        for user in self.list_users_for_tenant(tenant_id):
+            if user.username.lower() == target:
+                return user
+        return None
+
+    def list_users_for_tenant(self, tenant_id: str) -> List[UserRecord]:
+        rows = pg_store.list_records(tenant_id, self.MODULE, "user")
+        return [UserRecord.model_validate(r) for r in rows]
+
+    def save_session(self, session: SessionRecord) -> SessionRecord:
+        pg_store.upsert_record(
+            session.tenant_id,
+            self.MODULE,
+            "session",
+            session.session_id,
+            session.model_dump(mode="json"),
+        )
+        return session.model_copy(deep=True)
+
+    def get_session(self, session_id: str) -> Optional[SessionRecord]:
+        row = pg_store.fetch_one(
+            """
+            SELECT payload FROM module_records
+            WHERE module_name = %s AND record_kind = 'session' AND record_id = %s
+            LIMIT 1
+            """,
+            (self.MODULE, str(session_id)),
+        )
+        return SessionRecord.model_validate(row["payload"]) if row else None
+
+    def append_audit(self, entry: AuthAuditEntry) -> AuthAuditEntry:
+        stored = entry.model_copy(deep=True)
+        pg_store.upsert_record(
+            stored.tenant_id,
+            self.MODULE,
+            "audit",
+            stored.event_id,
+            stored.model_dump(mode="json"),
+        )
+        return stored.model_copy(deep=True)
+
+    def list_audit_for_tenant(self, tenant_id: str) -> List[AuthAuditEntry]:
+        rows = pg_store.list_records(tenant_id, self.MODULE, "audit")
+        return [AuthAuditEntry.model_validate(r) for r in rows]
+
+
 # ---------------------------------------------------------------------------
 # Service Layer
 # ---------------------------------------------------------------------------
@@ -457,7 +539,7 @@ class AuthRbacService:
         repository: Optional[AuthRepositoryProtocol] = None,
         session_ttl_seconds: int = 3600,
     ) -> None:
-        self.repo: AuthRepositoryProtocol = repository or InMemoryAuthRepository()
+        self.repo: AuthRepositoryProtocol = repository or PostgresAuthRepository()
         self.session_ttl_seconds = session_ttl_seconds
 
     def register_user(

@@ -22,6 +22,7 @@ from typing import Dict, List, Optional, Tuple
 
 from pydantic import BaseModel, Field
 
+from ago.db import pg_store
 from ago.domain.primitives import (
     BusinessRuleViolation,
     ConstitutionalViolation,
@@ -325,18 +326,76 @@ def _tokenize(text: str) -> set[str]:
 # ---------------------------------------------------------------------------
 
 class SkillLibrary:
-    """Thread-safe AGO Skills Library with 127 built-in skills, matching, gaps, and governance."""
+    """Thread-safe PostgreSQL-backed AGO Skills Library with 127 built-in skills, matching, gaps, and governance."""
+
+    MODULE = "skills"
 
     def __init__(self, preload_builtins: bool = True) -> None:
         self._lock = threading.RLock()
-        self.skills: Dict[str, SkillDefinition] = build_builtin_skills() if preload_builtins else {}
-        self.gaps: Dict[str, SkillGapRecord] = {}
-        self.audit_log: List[SkillAuditEvent] = []
-        self.match_receipts: List[SkillMatchResult] = []
+        if preload_builtins:
+            self._seed_builtins()
+
+    def _seed_builtins(self) -> None:
+        rows = pg_store.fetch_all(
+            """
+            SELECT record_id FROM module_records
+            WHERE module_name = %s AND record_kind = 'skill'
+            """,
+            (self.MODULE,),
+        )
+        existing_ids = {str(r["record_id"]) for r in rows}
+        for skill_id, skill in build_builtin_skills().items():
+            if skill_id not in existing_ids:
+                self._save_skill(skill)
+
+    def _save_skill(self, skill: SkillDefinition) -> None:
+        pg_store.upsert_record(
+            skill.tenant_id,
+            self.MODULE,
+            "skill",
+            skill.skill_id,
+            skill.model_dump(mode="json"),
+        )
+
+    def _get_skill(self, skill_id: str) -> Optional[SkillDefinition]:
+        row = pg_store.fetch_one(
+            """
+            SELECT payload FROM module_records
+            WHERE module_name = %s AND record_kind = 'skill' AND record_id = %s
+            LIMIT 1
+            """,
+            (self.MODULE, str(skill_id)),
+        )
+        return SkillDefinition.model_validate(row["payload"]) if row else None
+
+    @property
+    def skills(self) -> Dict[str, SkillDefinition]:
+        rows = pg_store.list_all_tenant_records(self.MODULE, "skill")
+        return {s.skill_id: s for s in (SkillDefinition.model_validate(r) for r in rows)}
+
+    @property
+    def gaps(self) -> Dict[str, SkillGapRecord]:
+        rows = pg_store.list_all_tenant_records(self.MODULE, "gap")
+        return {g.gap_id: g for g in (SkillGapRecord.model_validate(r) for r in rows)}
+
+    @property
+    def audit_log(self) -> List[SkillAuditEvent]:
+        rows = pg_store.list_all_tenant_records(self.MODULE, "audit")
+        return [SkillAuditEvent.model_validate(r) for r in rows]
+
+    @property
+    def match_receipts(self) -> List[SkillMatchResult]:
+        rows = pg_store.list_all_tenant_records(self.MODULE, "match_receipt")
+        return [SkillMatchResult.model_validate(r) for r in rows]
 
     def _audit(self, tenant_id: str, actor: str, skill_id: str, action: str, detail: str) -> None:
-        self.audit_log.append(
-            SkillAuditEvent(tenant_id=tenant_id, actor=actor, skill_id=skill_id, action=action, detail=detail)
+        event = SkillAuditEvent(tenant_id=tenant_id, actor=actor, skill_id=skill_id, action=action, detail=detail)
+        pg_store.upsert_record(
+            event.tenant_id,
+            self.MODULE,
+            "audit",
+            event.event_id,
+            event.model_dump(mode="json"),
         )
 
     def domain_counts(self) -> Dict[str, int]:
@@ -374,19 +433,20 @@ class SkillLibrary:
             skill.authored_by = actor
             skill.deny_reason = None
             skill.updated_at = datetime.now(UTC)
-            self.skills[skill.skill_id] = skill
+            self._save_skill(skill)
             self._audit(skill.tenant_id, actor, skill.skill_id, "draft", f"Drafted skill '{skill.name}' in '{skill.domain}'.")
             return skill
 
     def ceo_approve(self, skill_id: str, actor: str = "JARVIS (CEO)") -> Optional[SkillDefinition]:
         with self._lock:
-            skill = self.skills.get(skill_id)
+            skill = self._get_skill(skill_id)
             if skill is None:
                 return None
             skill.status = "approved"
             skill.reviewed_by = actor
             skill.deny_reason = None
             skill.updated_at = datetime.now(UTC)
+            self._save_skill(skill)
             self._audit(skill.tenant_id, actor, skill_id, "ceo_approve", f"Approved skill '{skill.name}'.")
             return skill
 
@@ -394,24 +454,26 @@ class SkillLibrary:
         with self._lock:
             if not reason or not reason.strip():
                 raise BusinessRuleViolation("CEO skill denial requires a reason.", code="missing_deny_reason")
-            skill = self.skills.get(skill_id)
+            skill = self._get_skill(skill_id)
             if skill is None:
                 return None
             skill.status = "denied"
             skill.reviewed_by = actor
             skill.deny_reason = reason.strip()
             skill.updated_at = datetime.now(UTC)
+            self._save_skill(skill)
             self._audit(skill.tenant_id, actor, skill_id, "ceo_deny", f"Denied skill '{skill.name}': {skill.deny_reason}")
             return skill
 
     def founder_retire(self, skill_id: str, actor: str = "Founder") -> Optional[SkillDefinition]:
         with self._lock:
-            skill = self.skills.get(skill_id)
+            skill = self._get_skill(skill_id)
             if skill is None:
                 return None
             skill.status = "retired"
             skill.reviewed_by = actor
             skill.updated_at = datetime.now(UTC)
+            self._save_skill(skill)
             self._audit(skill.tenant_id, actor, skill_id, "founder_retire", f"Retired skill '{skill.name}'.")
             return skill
 
@@ -419,12 +481,13 @@ class SkillLibrary:
         with self._lock:
             if actor_role != "Founder":
                 raise ConstitutionalViolation("Only Founder may restore a retired skill.", code="founder_only_restore")
-            skill = self.skills.get(skill_id)
+            skill = self._get_skill(skill_id)
             if skill is None:
                 return None
             skill.status = "approved"
             skill.reviewed_by = actor
             skill.updated_at = datetime.now(UTC)
+            self._save_skill(skill)
             self._audit(skill.tenant_id, actor, skill_id, "founder_restore", f"Restored skill '{skill.name}'.")
             return skill
 
@@ -432,7 +495,7 @@ class SkillLibrary:
 
     def record_qa_result(self, skill_id: str, passed: bool, actor: str = "IndependentQA") -> SkillDefinition:
         with self._lock:
-            skill = self.skills.get(skill_id)
+            skill = self._get_skill(skill_id)
             if skill is None:
                 raise BusinessRuleViolation(f"Skill '{skill_id}' not found.", code="skill_not_found")
             if passed:
@@ -440,6 +503,7 @@ class SkillLibrary:
             else:
                 skill.qa_fails += 1
             skill.updated_at = datetime.now(UTC)
+            self._save_skill(skill)
             self._audit(
                 skill.tenant_id,
                 actor,
@@ -470,7 +534,13 @@ class SkillLibrary:
                 reason=reason.strip(),
                 recorded_by=recorded_by,
             )
-            self.gaps[gap.gap_id] = gap
+            pg_store.upsert_record(
+                gap.tenant_id,
+                self.MODULE,
+                "gap",
+                gap.gap_id,
+                gap.model_dump(mode="json"),
+            )
             self._audit(gap.tenant_id, recorded_by, gap.gap_id, "gap_recorded", f"Gap in '{domain}': {reason.strip()}")
             return gap.model_copy(deep=True)
 
@@ -539,5 +609,11 @@ class SkillLibrary:
                 gap_detected=gap_detected,
                 recorded_gap_id=recorded_gap_id,
             )
-            self.match_receipts.append(receipt)
+            pg_store.upsert_record(
+                tenant_id.strip(),
+                self.MODULE,
+                "match_receipt",
+                receipt.receipt_id,
+                receipt.model_dump(mode="json"),
+            )
             return receipt

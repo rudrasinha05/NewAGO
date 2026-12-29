@@ -193,6 +193,8 @@ def create_app(settings: AgoSettings | None = None) -> FastAPI:
             f"http://localhost:{cfg.web_port}",
             "http://127.0.0.1:3000",
             "http://localhost:3000",
+            "http://127.0.0.1:3100",
+            "http://localhost:3100",
         ],
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],

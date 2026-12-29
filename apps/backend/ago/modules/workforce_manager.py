@@ -19,6 +19,7 @@ from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
+from ago.db import pg_store
 from ago.domain.primitives import (
     BusinessRuleViolation,
     ConstitutionalViolation,
@@ -121,20 +122,24 @@ class EmployeeHistoryEvent(BaseModel):
 # ---------------------------------------------------------------------------
 
 class WorkforceManager:
-    """Thread-safe Workforce Manager enforcing scoring, budget routing, history, and MGR-004 isolation."""
+    """Thread-safe PostgreSQL-backed Workforce Manager enforcing scoring, budget routing, history, and MGR-004 isolation."""
+
+    MODULE = "workforce_manager"
 
     def __init__(self, tenant_id: str = "default") -> None:
         self._lock = threading.RLock()
         self.tenant_id = tenant_id
-        # Keep fa-01 at index 0 to preserve existing unit test contract.
-        self.employees: List[EmployeeRecord] = [
+        self._seed_defaults()
+
+    def _default_employees(self) -> List[EmployeeRecord]:
+        return [
             EmployeeRecord(
                 employee_id="fa-01",
                 name="Founder Assistant",
                 role="FounderAssistant",
                 assigned_model="default",
                 is_founder_assistant=True,
-                tenant_id=tenant_id,
+                tenant_id=self.tenant_id,
                 skills=["executive", "summary", "briefing"],
                 monthly_credit_budget=1000.0,
             ),
@@ -144,7 +149,7 @@ class WorkforceManager:
                 role="Employee",
                 assigned_model="cloud-strong",
                 workload_score=0.2,
-                tenant_id=tenant_id,
+                tenant_id=self.tenant_id,
                 skills=["python", "fastapi", "sql", "api", "code", "security"],
                 qa_passes=18,
                 qa_fails=2,
@@ -156,7 +161,7 @@ class WorkforceManager:
                 role="QA",
                 assigned_model="cloud-strong",
                 workload_score=0.15,
-                tenant_id=tenant_id,
+                tenant_id=self.tenant_id,
                 skills=["qa", "pytest", "integration", "security-test", "evidence"],
                 qa_passes=25,
                 qa_fails=1,
@@ -168,21 +173,69 @@ class WorkforceManager:
                 role="Employee",
                 assigned_model="local-light",
                 workload_score=0.1,
-                tenant_id=tenant_id,
+                tenant_id=self.tenant_id,
                 skills=["writing", "docs", "summary", "short", "notes"],
                 qa_passes=12,
                 qa_fails=1,
                 monthly_credit_budget=150.0,
             ),
         ]
-        self.history: List[EmployeeHistoryEvent] = []
-        self.assignments: List[AssignmentDecision] = []
+
+    def _seed_defaults(self) -> None:
+        existing_rows = pg_store.list_records(self.tenant_id, self.MODULE, "employee")
+        existing_ids = {str(r.get("employee_id")) for r in existing_rows}
+        for emp in self._default_employees():
+            if emp.employee_id not in existing_ids:
+                self._save_employee(emp)
+
+    def _save_employee(self, emp: EmployeeRecord) -> None:
+        pg_store.upsert_record(
+            emp.tenant_id,
+            self.MODULE,
+            "employee",
+            emp.employee_id,
+            emp.model_dump(mode="json"),
+        )
+
+    def _append_history(self, event: EmployeeHistoryEvent) -> None:
+        pg_store.upsert_record(
+            event.tenant_id,
+            self.MODULE,
+            "history",
+            event.event_id,
+            event.model_dump(mode="json"),
+        )
+
+    def _save_assignment(self, decision: AssignmentDecision) -> None:
+        pg_store.upsert_record(
+            decision.tenant_id,
+            self.MODULE,
+            "assignment",
+            decision.assignment_id,
+            decision.model_dump(mode="json"),
+        )
+
+    @property
+    def employees(self) -> List[EmployeeRecord]:
+        rows = pg_store.list_records(self.tenant_id, self.MODULE, "employee")
+        emps = [EmployeeRecord.model_validate(r) for r in rows]
+        # Keep fa-01 at index 0 to preserve existing unit test contract.
+        emps.sort(key=lambda e: (0 if e.employee_id == "fa-01" else 1, e.employee_id))
+        return emps
+
+    @property
+    def history(self) -> List[EmployeeHistoryEvent]:
+        rows = pg_store.list_records(self.tenant_id, self.MODULE, "history")
+        return [EmployeeHistoryEvent.model_validate(r) for r in rows]
+
+    @property
+    def assignments(self) -> List[AssignmentDecision]:
+        rows = pg_store.list_records(self.tenant_id, self.MODULE, "assignment")
+        return [AssignmentDecision.model_validate(r) for r in rows]
 
     def _find(self, employee_id: str) -> Optional[EmployeeRecord]:
-        for e in self.employees:
-            if e.employee_id == employee_id:
-                return e
-        return None
+        raw = pg_store.get_record(self.tenant_id, self.MODULE, "employee", employee_id)
+        return EmployeeRecord.model_validate(raw) if raw else None
 
     def _assert_founder_assistant_isolation(self, employee: EmployeeRecord, actor_role: Optional[str], action: str) -> None:
         if employee.is_founder_assistant and actor_role is not None and actor_role != "Founder":
@@ -198,9 +251,10 @@ class WorkforceManager:
                     "MGR-004: Only the single fixed Founder Assistant may exist.",
                     code="duplicate_founder_assistant",
                 )
-            if self._find(employee.employee_id) is not None:
+            existing = pg_store.get_record(employee.tenant_id, self.MODULE, "employee", employee.employee_id)
+            if existing is not None:
                 raise BusinessRuleViolation(f"Employee '{employee.employee_id}' already exists.", code="employee_exists")
-            self.employees.append(employee)
+            self._save_employee(employee)
             return employee
 
     # --- Fixed Founder Assistant (Founder-only edit) ---
@@ -228,7 +282,8 @@ class WorkforceManager:
             if assigned_model is not None and assigned_model.strip():
                 fa.assigned_model = assigned_model.strip()
                 changes.append(f"model='{fa.assigned_model}'")
-            self.history.append(
+            self._save_employee(fa)
+            self._append_history(
                 EmployeeHistoryEvent(
                     tenant_id=fa.tenant_id,
                     employee_id=fa.employee_id,
@@ -251,7 +306,8 @@ class WorkforceManager:
             if task_id not in emp.active_task_ids:
                 emp.active_task_ids.append(task_id)
             emp.workload_score = min(1.0, round(emp.workload_score + 0.1, 2))
-            self.history.append(
+            self._save_employee(emp)
+            self._append_history(
                 EmployeeHistoryEvent(
                     tenant_id=emp.tenant_id,
                     employee_id=emp.employee_id,
@@ -412,6 +468,7 @@ class WorkforceManager:
                 selected_emp.active_task_ids.append(task_id)
             selected_emp.workload_score = min(1.0, round(selected_emp.workload_score + 0.1, 2))
             selected_emp.monthly_credits_used = round(selected_emp.monthly_credits_used + routing.estimated_credits, 2)
+            self._save_employee(selected_emp)
 
             decision = AssignmentDecision(
                 tenant_id=tenant_id,
@@ -428,8 +485,8 @@ class WorkforceManager:
                 candidates=candidates,
                 assigned_by=actor_role,
             )
-            self.assignments.append(decision)
-            self.history.append(
+            self._save_assignment(decision)
+            self._append_history(
                 EmployeeHistoryEvent(
                     tenant_id=tenant_id,
                     employee_id=selected_emp.employee_id,
@@ -471,6 +528,7 @@ class WorkforceManager:
                 emp.active_task_ids.remove(task_id)
                 emp.workload_score = max(0.0, round(emp.workload_score - 0.1, 2))
             emp.monthly_credits_used = round(emp.monthly_credits_used + max(0.0, credits_spent), 2)
+            self._save_employee(emp)
             event = EmployeeHistoryEvent(
                 tenant_id=emp.tenant_id,
                 employee_id=emp.employee_id,
@@ -484,7 +542,7 @@ class WorkforceManager:
                 duration_seconds=duration_seconds,
                 detail=detail or f"Task '{task_id}' QA {'PASS' if qa_passed else 'FAIL'}.",
             )
-            self.history.append(event)
+            self._append_history(event)
             return event.model_copy(deep=True)
 
     def get_employee_history(self, employee_id: str) -> List[EmployeeHistoryEvent]:

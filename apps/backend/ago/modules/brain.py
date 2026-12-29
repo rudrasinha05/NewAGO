@@ -22,6 +22,7 @@ from ago.domain.constitution import (
     PROTECTED_CONSTITUTIONAL_POLICIES,
     PolicyTier,
 )
+from ago.db import pg_store
 from ago.domain.primitives import (
     BusinessRuleViolation,
     ConstitutionalViolation,
@@ -204,6 +205,52 @@ class InMemoryBrainRepository:
             return [e.model_copy(deep=True) for e in self._audit.get(tenant_id, [])]
 
 
+class PostgresBrainRepository:
+    """PostgreSQL-backed Brain repository implementing BrainRepositoryProtocol."""
+
+    MODULE = "brain"
+
+    def save_dna(self, profile: DnaProfile) -> DnaProfile:
+        pg_store.upsert_record(profile.tenant_id, self.MODULE, "dna", profile.dna_id, profile.model_dump(mode="json"))
+        return profile.model_copy(deep=True)
+
+    def get_dna(self, tenant_id: str, dna_id: str) -> Optional[DnaProfile]:
+        raw = pg_store.get_record(tenant_id, self.MODULE, "dna", dna_id)
+        return DnaProfile.model_validate(raw) if raw else None
+
+    def list_dna(self, tenant_id: str) -> List[DnaProfile]:
+        return [DnaProfile.model_validate(r) for r in pg_store.list_records(tenant_id, self.MODULE, "dna")]
+
+    def save_observation(self, obs: BrainObservation) -> BrainObservation:
+        pg_store.upsert_record(obs.tenant_id, self.MODULE, "observation", obs.observation_id, obs.model_dump(mode="json"))
+        return obs.model_copy(deep=True)
+
+    def get_observation(self, tenant_id: str, obs_id: str) -> Optional[BrainObservation]:
+        raw = pg_store.get_record(tenant_id, self.MODULE, "observation", obs_id)
+        return BrainObservation.model_validate(raw) if raw else None
+
+    def list_observations(self, tenant_id: str) -> List[BrainObservation]:
+        return [BrainObservation.model_validate(r) for r in pg_store.list_records(tenant_id, self.MODULE, "observation")]
+
+    def save_recommendation(self, rec: BrainRecommendation) -> BrainRecommendation:
+        pg_store.upsert_record(rec.tenant_id, self.MODULE, "recommendation", rec.recommendation_id, rec.model_dump(mode="json"))
+        return rec.model_copy(deep=True)
+
+    def get_recommendation(self, tenant_id: str, rec_id: str) -> Optional[BrainRecommendation]:
+        raw = pg_store.get_record(tenant_id, self.MODULE, "recommendation", rec_id)
+        return BrainRecommendation.model_validate(raw) if raw else None
+
+    def list_recommendations(self, tenant_id: str) -> List[BrainRecommendation]:
+        return [BrainRecommendation.model_validate(r) for r in pg_store.list_records(tenant_id, self.MODULE, "recommendation")]
+
+    def append_audit(self, event: BrainAuditEvent) -> BrainAuditEvent:
+        pg_store.upsert_record(event.tenant_id, self.MODULE, "audit", event.event_id, event.model_dump(mode="json"))
+        return event.model_copy(deep=True)
+
+    def list_audit(self, tenant_id: str) -> List[BrainAuditEvent]:
+        return [BrainAuditEvent.model_validate(r) for r in pg_store.list_records(tenant_id, self.MODULE, "audit")]
+
+
 # ---------------------------------------------------------------------------
 # Service Layer
 # ---------------------------------------------------------------------------
@@ -212,7 +259,7 @@ class BrainService:
     """Coordinates Meta Brain, Company Brain, DNA inheritance, and Constitution > DNA guardrails."""
 
     def __init__(self, repository: Optional[BrainRepositoryProtocol] = None) -> None:
-        self.repo: BrainRepositoryProtocol = repository or InMemoryBrainRepository()
+        self.repo: BrainRepositoryProtocol = repository or PostgresBrainRepository()
 
     def _require_tenant(self, tenant_id: str) -> str:
         if not tenant_id or not tenant_id.strip():

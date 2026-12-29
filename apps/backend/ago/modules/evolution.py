@@ -14,7 +14,10 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from ago.db import pg_store
 from ago.domain import BusinessRuleViolation, ConstitutionalViolation, TenantIsolationViolation
+
+_MODULE = "evolution"
 
 
 def _now_iso() -> str:
@@ -91,34 +94,46 @@ class EvolutionAuditEntry(BaseModel):
 PROTECTED_POLICY_PREFIXES = ("constitution.", "security.auth.", "rbac.root.")
 
 
+def _fetch_any_tenant(record_kind: str, record_id: str) -> dict[str, Any] | None:
+    row = pg_store.fetch_one(
+        "SELECT payload FROM module_records WHERE module_name = %s AND record_kind = %s AND record_id = %s LIMIT 1",
+        (_MODULE, record_kind, str(record_id)),
+    )
+    return dict(row["payload"]) if row else None
+
+
 class EvolutionRepository:
-    """Thread-safe tenant-scoped safe evolution repository."""
+    """Thread-safe tenant-scoped safe evolution repository (PostgreSQL-backed)."""
 
     def __init__(self) -> None:
         self._lock = threading.RLock()
-        self._observations: dict[str, EvolutionObservation] = {}
-        self._proposals: dict[str, PolicyProposal] = {}
-        self._experiments: dict[str, ExperimentRun] = {}
-        self._audit: list[EvolutionAuditEntry] = []
 
     def _assert_tenant(self, entity_tenant: str, tenant_id: str, label: str) -> None:
         if entity_tenant != tenant_id:
             raise TenantIsolationViolation(f"Cross-tenant access denied for {label}")
 
+    def _get_proposal_raw(self, tenant_id: str, proposal_id: str) -> PolicyProposal:
+        data = pg_store.get_record(tenant_id, _MODULE, "proposal", proposal_id)
+        if data is None:
+            other = _fetch_any_tenant("proposal", proposal_id)
+            if other is not None:
+                self._assert_tenant(other.get("tenant_id", ""), tenant_id, proposal_id)
+            raise BusinessRuleViolation(f"Proposal '{proposal_id}' not found")
+        return PolicyProposal.model_validate(data)
+
     def _log(self, tenant_id: str, entity_id: str, action: str, actor_id: str, details: dict[str, Any]) -> None:
-        self._audit.append(
-            EvolutionAuditEntry(
-                tenant_id=tenant_id,
-                entity_id=entity_id,
-                action=action,
-                actor_id=actor_id,
-                details=details,
-            )
+        entry = EvolutionAuditEntry(
+            tenant_id=tenant_id,
+            entity_id=entity_id,
+            action=action,
+            actor_id=actor_id,
+            details=details,
         )
+        pg_store.upsert_record(tenant_id, _MODULE, "audit", entry.audit_id, entry.model_dump(mode="json"))
 
     def record_observation(self, obs: EvolutionObservation) -> EvolutionObservation:
         with self._lock:
-            self._observations[obs.observation_id] = obs
+            pg_store.upsert_record(obs.tenant_id, _MODULE, "observation", obs.observation_id, obs.model_dump(mode="json"))
             self._log(
                 obs.tenant_id,
                 obs.observation_id,
@@ -138,7 +153,7 @@ class EvolutionRepository:
                 raise ConstitutionalViolation(
                     "Silent code writes are forbidden in evolution proposals; policy parameters only"
                 )
-            self._proposals[prop.proposal_id] = prop
+            pg_store.upsert_record(prop.tenant_id, _MODULE, "proposal", prop.proposal_id, prop.model_dump(mode="json"))
             self._log(
                 prop.tenant_id,
                 prop.proposal_id,
@@ -159,10 +174,7 @@ class EvolutionRepository:
         higher_is_better: bool = True,
     ) -> ExperimentRun:
         with self._lock:
-            prop = self._proposals.get(proposal_id)
-            if prop is None:
-                raise BusinessRuleViolation(f"Proposal '{proposal_id}' not found")
-            self._assert_tenant(prop.tenant_id, tenant_id, proposal_id)
+            prop = self._get_proposal_raw(tenant_id, proposal_id)
 
             delta = round(candidate_value - baseline_value, 4)
             delta_pct = (
@@ -188,16 +200,17 @@ class EvolutionRepository:
                 sample_size=sample_size,
                 verdict=verdict,
             )
-            self._experiments[exp.experiment_id] = exp
+            pg_store.upsert_record(tenant_id, _MODULE, "experiment", exp.experiment_id, exp.model_dump(mode="json"))
             if prop.status == "draft":
                 prop.status = "experimenting"
                 prop.updated_at = _now_iso()
+                pg_store.upsert_record(tenant_id, _MODULE, "proposal", prop.proposal_id, prop.model_dump(mode="json"))
             self._log(
                 tenant_id,
                 proposal_id,
                 "experiment_recorded",
                 "system",
-                exp.model_dump(),
+                exp.model_dump(mode="json"),
             )
             return exp.model_copy(deep=True)
 
@@ -210,10 +223,7 @@ class EvolutionRepository:
         note: str = "",
     ) -> PolicyProposal:
         with self._lock:
-            prop = self._proposals.get(proposal_id)
-            if prop is None:
-                raise BusinessRuleViolation(f"Proposal '{proposal_id}' not found")
-            self._assert_tenant(prop.tenant_id, tenant_id, proposal_id)
+            prop = self._get_proposal_raw(tenant_id, proposal_id)
 
             if decision == "approve":
                 if prop.status not in ("draft", "experimenting"):
@@ -229,6 +239,7 @@ class EvolutionRepository:
             prop.reviewer_id = reviewer_id
             prop.review_note = note
             prop.updated_at = _now_iso()
+            pg_store.upsert_record(tenant_id, _MODULE, "proposal", prop.proposal_id, prop.model_dump(mode="json"))
             self._log(
                 tenant_id,
                 proposal_id,
@@ -240,9 +251,9 @@ class EvolutionRepository:
 
     def status_summary(self, tenant_id: str) -> dict[str, Any]:
         with self._lock:
-            obs = [o for o in self._observations.values() if o.tenant_id == tenant_id]
-            props = [p for p in self._proposals.values() if p.tenant_id == tenant_id]
-            exps = [e for e in self._experiments.values() if e.tenant_id == tenant_id]
+            obs = pg_store.list_records(tenant_id, _MODULE, "observation")
+            props = self.list_proposals(tenant_id)
+            exps = pg_store.list_records(tenant_id, _MODULE, "experiment")
             return {
                 "status": "active",
                 "tenant_id": tenant_id,
@@ -256,7 +267,12 @@ class EvolutionRepository:
 
     def list_proposals(self, tenant_id: str) -> list[PolicyProposal]:
         with self._lock:
-            return [p.model_copy(deep=True) for p in self._proposals.values() if p.tenant_id == tenant_id]
+            rows = pg_store.list_records(tenant_id, _MODULE, "proposal")
+            return [
+                p
+                for p in (PolicyProposal.model_validate(r) for r in rows)
+                if p.tenant_id == tenant_id
+            ]
 
 
 _default_repo = EvolutionRepository()
