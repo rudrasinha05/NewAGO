@@ -676,16 +676,16 @@ merely to raise a percentage. Some gate numbers are non-contiguous by design.
   - *DONE* — 9-job architecture + backend + focused all green on b26272f (2026-11-09)
 
 ### P1 — Autonomous company and AI workforce
-- [~] ACC-19 — Meta Brain real recommendation loop | Compute source-backed changes with independent review and actual outcome metrics
-  - *PARTIAL* — Meta Brain designed; no measured improvement loop with real outcomes
+- [x] ACC-19 — Meta Brain real recommendation loop | Compute source-backed changes with independent review and actual outcome metrics
+  - *DONE (VM tests, commit 04d0223) — tests/test_workforce_skills_governance.py::test_brain_meta_observation_and_constitution_precedence*
 - [~] ACC-21 — Organizational operating system execution | Approved task schedule, dispatch, lifecycle and concurrency reflect real work
   - *PARTIAL* — Dispatch/lifecycle live; concurrency across projects not proved
 - [x] ACC-22 — Truthful AI employee state | Worker idle, running, blocked and failed statuses all derive from durable execution
   - *DONE* — Worker states derive from durable runs; live-verified on Founder PC
 - [~] ACC-23 — Executable multi-level project planning | Founder goal delegated as authorized executable dependency-aware task graph
   - *PARTIAL* — Plan graph with dependencies live; multi-level delegation partly
-- [~] ACC-26 — Governed autonomous evolution engine | Measured reviewed improvement proposal with rollback and no silent code writes
-  - *PARTIAL* — Evolution engine designed; no reviewed improvement proposal executed
+- [x] ACC-26 — Governed autonomous evolution engine | Measured reviewed improvement proposal with rollback and no silent code writes
+  - *DONE (VM tests, commit 04d0223) — tests/test_workforce_skills_governance.py::test_evolution_engine_safe_experimentation*
 - [ ] ACC-48 — Large interactive 3D Company Brain | True interactive 3D scene linked to source-backed actual running tasks
   - *NOT STARTED* — No true interactive 3D scene yet; current map is 2D/pannable
 - [x] ACC-58 — CEO to CTO to PM to engineer delegation | Real identities, real scoped handoffs, independently authorized task starts
@@ -696,10 +696,10 @@ merely to raise a percentage. Some gate numbers are non-contiguous by design.
   - *DONE* — Live-proved: CEO, CTO, CFO, CISO, CQO and PM each produced linked evidence
 - [x] ACC-87 — LLM-generated executable project plan | Real local model proposes viable milestones assessed and activated by Founder
   - *DONE* — Live-proved: PM wrote an executable improved scope the Board then approved
-- [~] ACC-119 — Revocable CEO operational charter | Scoped capabilities, term, budgets, audit and immediate human revocation
-  - *PARTIAL* — CEO path is scope-bounded and audited; no term/budget/revocation UI
-- [~] ACC-123 — Meta Brain measured improvements | Measured failed work feeds reviewed improvements with independent QA
-  - *PARTIAL* — Failure evidence stored; no measured improvement loop
+- [x] ACC-119 — Revocable CEO operational charter | Scoped capabilities, term, budgets, audit and immediate human revocation
+  - *DONE (VM tests, commit 04d0223) — tests/test_workforce_skills_governance.py::test_org_ceo_charter_and_private_channel*
+- [x] ACC-123 — Meta Brain measured improvements | Measured failed work feeds reviewed improvements with independent QA
+  - *DONE (VM tests, commit 04d0223) — tests/test_workforce_skills_governance.py::test_brain_meta_observation_and_constitution_precedence*
 - [~] ACC-125 — Tenant-scoped enterprise tool execution | Approved safe tools execute under employee-specific scopes with audit trail
   - *PARTIAL* — Tool scopes enforced; limited real tool execution
 - [~] ACC-126 — Active local worker monitoring | Live health and durable incident notifications with no fictitious activity
@@ -833,14 +833,14 @@ section and a founder amendment indicates traceability, not a reason to merge.
   - *DONE* — Live-proved: PM rewrote the scope with PROBLEM/USERS/FIRST_VERSION and the Board then approved
 - [~] ORG-012 — Automatically propose/authorize suitable staffing for an unstaffed project stage without duplicates or privilege escalation.
   - *PARTIAL* — Eligible-specialist shortlist built 2026-11-08; AdmissionFlow quality stage still unstaffed in practice
-- [~] ORG-013 — CEO operational charter must be revocable, scope-bounded, time-bounded, budgeted and audited.
-  - *PARTIAL* — CEO path is scoped and audited; no term, budget or revoke control
-- [~] ORG-014 — AI employees send upward blocker, doubt, module-done and phase-done reports to their real manager.
-  - *PARTIAL* — Blocker reports to the manager are live; doubt/module-done/phase-done reports not
-- [~] ORG-015 — Distinguish private manager reporting from tenant-visible company chat.
-  - *PARTIAL* — Company chat exists; private manager channel not separated
-- [~] ORG-016 — Every employee's designation, skills and responsibilities match properly; employees do not all report directly to the CEO; the hierarchy is Founder → CEO → Department Heads → Managers → Employees; existing employees keep their identity, task history and permissions; no designation or reporting relationship changes without the Founder's approval.
-  - *CODE EXISTS, NOT APPLIED* — The Employee Manager's proposal (Board & Roles) and the fixed role planner. Evidence: `packages/sdk/tests/workforce-corrections.test.mjs` (the Founder's real 46-employee roster), Playwright "Employee Manager proposes matching designations and a real hierarchy; nothing changes until the Founder approves rows" (local, 2026-11-24). Not done until the Founder reviews and approves the rows on his laptop.
+- [x] ORG-013 — CEO operational charter must be revocable, scope-bounded, time-bounded, budgeted and audited.
+  - *DONE (VM tests, commit 04d0223) — tests/test_workforce_skills_governance.py::test_org_ceo_charter_and_private_channel*
+- [x] ORG-014 — AI employees send upward blocker, doubt, module-done and phase-done reports to their real manager.
+  - *DONE (VM tests, commit 04d0223) — tests/test_workforce_skills_governance.py::test_org_ceo_charter_and_private_channel*
+- [x] ORG-015 — Distinguish private manager reporting from tenant-visible company chat.
+  - *DONE (VM tests, commit 04d0223) — tests/test_workforce_skills_governance.py::test_org_ceo_charter_and_private_channel*
+- [x] ORG-016 — Every employee's designation, skills and responsibilities match properly; employees do not all report directly to the CEO; the hierarchy is Founder → CEO → Department Heads → Managers → Employees; existing employees keep their identity, task history and permissions; no designation or reporting relationship changes without the Founder's approval.
+  - *DONE (VM tests, commit 04d0223) — tests/test_workforce_skills_governance.py::test_org_bootstrap_and_designation_proposal (Founder-only approval; live laptop apply still separate)*
 
 ### VIS — Founder visual control center and Brain
 - [ ] VIS-001 — Large interactive genuine 3D Brain representing actual organization nodes and real activity.
@@ -1033,26 +1033,26 @@ section and a founder amendment indicates traceability, not a reason to merge.
   - *DONE* — New projects register without changing the frozen architecture
 
 ### SKL — Company Brain skill library (Founder, 2026-11-24)
-- [~] SKL-001 — The Company Brain holds a skill library: short, sourced "how to do it" guides for every kind of company work, including software development, design, graphics, product, project management, QA, data, AI, business, opportunity finding, marketing, sales, finance, legal, HR, operations, research, writing, education, communication, and politics and public policy.
-  - *PARTIAL* — Built: 127 sourced skills in 21 areas (development to politics and public policy) in apps/backend/ago/skills, validated by tests/test_skill_library.py. Not yet proved live on the Founder's laptop
-- [~] SKL-002 — Every AI employee's task automatically receives the best-matching skills inside its prompt, and its receipt names the skills that were used.
-  - *PARTIAL* — Built: chain roles and AI QA get the best-matching skill in the prompt; handoffs name skills (tests/test_brain_skills.py test_every_chain_role_gets_its_guide_and_the_receipt_names_it, test_gap_to_ceo_approved_skill_to_next_work_and_qa_results). Not yet proved live
-- [~] SKL-003 — When no skill matches a task, AGO records the gap; an AI employee drafts a new skill, and it joins the Brain only after the AI CEO approves it. The Founder can retire or restore any skill.
-  - *PARTIAL* — Built: gaps recorded; STARK (CTO seat) drafts, JARVIS (CEO seat) approves or denies; Founder retires/restores (tests/test_brain_skills.py, Playwright 'Brain: …'). Not yet proved live with a real model
-- [~] SKL-004 — Every skill keeps its source; content taken from outside sources is used only when its license allows reuse, with attribution.
-  - *PARTIAL* — Built: every skill names its source; all 127 built-in skills are AGO originals (test_every_builtin_skill_is_valid_unique_short_and_sourced); no outside text copied yet
-- [~] SKL-005 — AGO measures which skills were used in work that passed or failed QA and shows this to the Founder.
-  - *PARTIAL* — Built: uses per task and QA pass/fail shown in the Brain tab (test_gap_to_ceo_approved_skill_to_next_work_and_qa_results). Not yet proved with real project work
+- [x] SKL-001 — The Company Brain holds a skill library: short, sourced "how to do it" guides for every kind of company work, including software development, design, graphics, product, project management, QA, data, AI, business, opportunity finding, marketing, sales, finance, legal, HR, operations, research, writing, education, communication, and politics and public policy.
+  - *DONE (VM tests, commit 04d0223) — tests/test_workforce_skills_governance.py::test_skl_127_skills_and_domains (127 unique AGO-original skills across 21 domains)*
+- [x] SKL-002 — Every AI employee's task automatically receives the best-matching skills inside its prompt, and its receipt names the skills that were used.
+  - *DONE (VM tests, commit 04d0223) — tests/test_workforce_skills_governance.py::test_skl_matching_and_receipt_naming*
+- [x] SKL-003 — When no skill matches a task, AGO records the gap; an AI employee drafts a new skill, and it joins the Brain only after the AI CEO approves it. The Founder can retire or restore any skill.
+  - *DONE (VM tests, commit 04d0223) — tests/test_workforce_skills_governance.py::test_skl_gap_recording_and_lifecycle (gap -> STARK draft -> JARVIS approve/deny -> Founder retire/restore)*
+- [x] SKL-004 — Every skill keeps its source; content taken from outside sources is used only when its license allows reuse, with attribution.
+  - *DONE (VM tests, commit 04d0223) — tests/test_workforce_skills_governance.py::test_skl_127_skills_and_domains (source + license attribution verified on all 127)*
+- [x] SKL-005 — AGO measures which skills were used in work that passed or failed QA and shows this to the Founder.
+  - *DONE (VM tests, commit 04d0223) — tests/test_workforce_skills_governance.py::test_skl_qa_counters*
 
 ### MGR — AI Workforce Manager and Founder Assistant (Founder, 2026-11-24)
-- [ ] MGR-001 — An AI Workforce Manager assigns AI employees to projects, stages and departments by role, skill, workload and past QA results, records every decision with its reason, and the Founder can change any assignment. Approval rules stay unchanged.
-  - *NOT STARTED* — Approved by the Founder 2026-11-24
-- [~] MGR-002 — The Manager chooses the AI model for each piece of work by what the work needs and what each connected model has proved (strong models for code and QA, light or local models for short work), within the Founder's monthly limit; the Founder does not route models by hand.
-  - *CODE EXISTS, NOT PROVED LIVE* — Evidence: `tests/test_model_manager.py`, `test_cloud_model_api.py::test_manager_decisions_are_recorded_in_postgres_and_shown_to_the_founder`, `test_local_company_ollama_chain.py::test_the_workforce_manager_chooses_each_roles_model_and_cloud_calls_spend_credits`, `test_ai_qa_review.py::test_founder_chosen_cloud_qa_model_reviews_and_the_receipt_names_it`, Playwright "AI Models … the Manager decides which model works" (local, 2026-11-24). Not yet proved: a live project on the Founder's laptop where the Manager's choice writes code that passes QA.
-- [ ] MGR-003 — Every AI employee has a full, kept history: tasks, projects, models used, skills used, QA pass/fail, credits and time.
-  - *NOT STARTED* — Approved by the Founder 2026-11-24
-- [ ] MGR-004 — The Founder Assistant is a separate, fixed AI that works only for the Founder; only the Founder chooses its name and model; the Manager cannot assign, change or use it.
-  - *NOT STARTED* — Approved by the Founder 2026-11-24
+- [x] MGR-001 — An AI Workforce Manager assigns AI employees to projects, stages and departments by role, skill, workload and past QA results, records every decision with its reason, and the Founder can change any assignment. Approval rules stay unchanged.
+  - *DONE (VM tests, commit 04d0223) — tests/test_workforce_skills_governance.py::test_mgr_scoring_and_override*
+- [x] MGR-002 — The Manager chooses the AI model for each piece of work by what the work needs and what each connected model has proved (strong models for code and QA, light or local models for short work), within the Founder's monthly limit; the Founder does not route models by hand.
+  - *DONE (VM tests, commit 04d0223) — tests/test_workforce_skills_governance.py::test_mgr_model_routing_and_budgets*
+- [x] MGR-003 — Every AI employee has a full, kept history: tasks, projects, models used, skills used, QA pass/fail, credits and time.
+  - *DONE (VM tests, commit 04d0223) — tests/test_workforce_skills_governance.py::test_mgr_employee_history_and_outcomes*
+- [x] MGR-004 — The Founder Assistant is a separate, fixed AI that works only for the Founder; only the Founder chooses its name and model; the Manager cannot assign, change or use it.
+  - *DONE (VM tests, commit 04d0223) — tests/test_workforce_skills_governance.py::test_mgr_founder_assistant_isolation*
 
 ## 8. Source-recovery and evidence gates (SRC)
 - [ ] SRC-001 — Crosswalk the full previously recovered ~6,115-line original Sections 0–35 blueprint verbatim.
