@@ -2,6 +2,7 @@
 const nextConfig = {
   reactStrictMode: true,
   transpilePackages: ['@ago/ui'],
+  output: 'standalone',
   poweredByHeader: false,
   eslint: {
     ignoreDuringBuilds: true,

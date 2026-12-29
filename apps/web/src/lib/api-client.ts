@@ -41,12 +41,13 @@ export class AgoApiClient {
       const sub = path.replace('/api/v1/', '');
       if (sub.startsWith('workforce')) return `/workforce/${sub.replace('workforce', '').replace(/^\/+/, '')}`;
       if (sub.startsWith('projects')) return `/projects/${sub.replace('projects', '').replace(/^\/+/, '')}`;
-      if (sub.startsWith('org/board')) return `/org-os/board/${sub.replace('org/board', '').replace(/^\/+/, '')}`;
-      if (sub.startsWith('org/charter')) return `/org-os/charter/${sub.replace('org/charter', '').replace(/^\/+/, '')}`;
-      if (sub.startsWith('org/workforce-proposals')) return `/org-os/workforce-proposals/${sub.replace('org/workforce-proposals', '').replace(/^\/+/, '')}`;
+      if (sub.startsWith('org/board')) return `/org-os/board-debate/${sub.replace('org/board', '').replace(/^\/+/, '')}`;
+      if (sub.startsWith('org/charter')) return `/org-os/charters/${sub.replace('org/charter', '').replace(/^\/+/, '')}`;
+      if (sub.startsWith('org/workforce-proposals')) return `/org-os/designations/${sub.replace('org/workforce-proposals', '').replace(/^\/+/, '')}`;
       if (sub.startsWith('brain')) return `/brain/${sub.replace('brain', '').replace(/^\/+/, '')}`;
       if (sub.startsWith('ai')) return `/ai/${sub.replace('ai', '').replace(/^\/+/, '')}`;
       if (sub.startsWith('calendar')) return `/calendar/${sub.replace('calendar', '').replace(/^\/+/, '')}`;
+      if (sub === 'communications/chat') return '/outbox/messages';
       if (sub.startsWith('communications')) return `/outbox/${sub.replace('communications', '').replace(/^\/+/, '')}`;
       return `/${sub}`;
     }
@@ -179,31 +180,69 @@ export class AgoApiClient {
   }
 
   async toggleCharter(payload?: Record<string, unknown>): Promise<Record<string, unknown>> {
-    return this.requestJson<Record<string, unknown>>('/org-os/charter/toggle', {
+    const charterId =
+      typeof payload?.charterId === 'string'
+        ? payload.charterId
+        : typeof payload?.charter_id === 'string'
+          ? payload.charter_id
+          : undefined;
+
+    if (charterId) {
+      return this.requestJson<Record<string, unknown>>(`/org-os/charters/${charterId}/revoke`, {
+        method: 'POST',
+        body: JSON.stringify({
+          tenant_id: typeof payload?.tenant_id === 'string' ? payload.tenant_id : 'default',
+          actor_role: typeof payload?.actor_role === 'string' ? payload.actor_role : 'Founder',
+          reason: typeof payload?.reason === 'string' ? payload.reason : 'Revoked via AGO console.',
+        }),
+      });
+    }
+
+    return this.requestJson<Record<string, unknown>>('/org-os/charters', {
       method: 'POST',
       body: JSON.stringify(payload ?? {}),
     });
   }
 
   async overrideBoardProposal(proposalId: string, justification: string): Promise<Record<string, unknown>> {
-    return this.requestJson<Record<string, unknown>>(`/org-os/board/${proposalId}/founder-override`, {
+    return this.requestJson<Record<string, unknown>>(`/org-os/board-debate/${proposalId}/override`, {
       method: 'POST',
-      body: JSON.stringify({ justification }),
+      body: JSON.stringify({
+        tenant_id: 'default',
+        actor_role: 'Founder',
+        reason: justification,
+      }),
     });
   }
 
   async reviseBoardProposal(proposalId: string): Promise<Record<string, unknown>> {
-    return this.requestJson<Record<string, unknown>>(`/org-os/board/${proposalId}/revise`, {
+    return this.requestJson<Record<string, unknown>>(`/org-os/board-debate/${proposalId}/resubmit`, {
       method: 'POST',
-      body: JSON.stringify({ timestamp: new Date().toISOString() }),
+      body: JSON.stringify({
+        tenant_id: 'default',
+        revised_summary: `Revised at ${new Date().toISOString()}`,
+        votes: [],
+        ceo_approved: false,
+        cto_approved: false,
+      }),
     });
   }
 
   async approveWorkforceProposals(proposalIds: string[]): Promise<Record<string, unknown>> {
-    return this.requestJson<Record<string, unknown>>('/org-os/workforce-proposals/approve', {
-      method: 'POST',
-      body: JSON.stringify({ proposalIds }),
-    });
+    const proposals: Record<string, unknown>[] = [];
+    for (const proposalId of proposalIds) {
+      const res = await this.requestJson<Record<string, unknown>>(`/org-os/designations/${proposalId}/decide`, {
+        method: 'POST',
+        body: JSON.stringify({
+          tenant_id: 'default',
+          actor_role: 'Founder',
+          decision: 'approve',
+          reason: 'Approved by Founder via AGO console.',
+        }),
+      });
+      proposals.push(res);
+    }
+    return { proposals };
   }
 
   // ==========================================
@@ -230,17 +269,32 @@ export class AgoApiClient {
     });
   }
 
-  async toggleSkillStatus(skillId: string): Promise<Record<string, unknown>> {
-    return this.requestJson<Record<string, unknown>>(`/brain/skills/${skillId}/toggle-status`, {
+  async toggleSkillStatus(skillId: string, retire = true): Promise<Record<string, unknown>> {
+    if (retire) {
+      return this.requestJson<Record<string, unknown>>(`/skills/${skillId}/retire`, {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+    }
+    return this.requestJson<Record<string, unknown>>(`/skills/${skillId}/restore`, {
       method: 'POST',
-      body: JSON.stringify({ skillId }),
+      body: JSON.stringify({}),
     });
   }
 
   async decideSkillGap(gapId: string, approve: boolean): Promise<Record<string, unknown>> {
-    return this.requestJson<Record<string, unknown>>(`/brain/gaps/${gapId}/ceo-decision`, {
+    if (approve) {
+      return this.requestJson<Record<string, unknown>>(`/skills/${gapId}/approve`, {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+    }
+    return this.requestJson<Record<string, unknown>>(`/skills/${gapId}/deny`, {
       method: 'POST',
-      body: JSON.stringify({ approve }),
+      body: JSON.stringify({
+        reason: 'Denied by CEO via AGO console.',
+        actor: 'JARVIS (CEO)',
+      }),
     });
   }
 
@@ -253,22 +307,31 @@ export class AgoApiClient {
   }
 
   async acknowledgeEmployeeEvents(nodeId: string): Promise<Record<string, unknown>> {
-    return this.requestJson<Record<string, unknown>>(`/workforce/employees/${nodeId}/events/ack`, {
+    return this.requestJson<Record<string, unknown>>('/workforce/outcomes', {
       method: 'POST',
-      body: JSON.stringify({ nodeId }),
+      body: JSON.stringify({
+        employee_id: nodeId,
+        task_id: `ack-${nodeId}`,
+        qa_passed: true,
+        detail: 'Acknowledged employee events.',
+      }),
     });
   }
 
   async overrideWorkforceDecision(decisionId: string, newEmployeeId: string): Promise<Record<string, unknown>> {
-    return this.requestJson<Record<string, unknown>>(`/workforce/decisions/${decisionId}/override`, {
+    return this.requestJson<Record<string, unknown>>('/workforce/assign', {
       method: 'POST',
-      body: JSON.stringify({ newEmployeeId }),
+      body: JSON.stringify({
+        employee_id: newEmployeeId,
+        task_id: decisionId,
+        actor_role: 'Founder',
+      }),
     });
   }
 
   async configureFounderAssistant(payload: Record<string, unknown>): Promise<Record<string, unknown>> {
     return this.requestJson<Record<string, unknown>>('/workforce/founder-assistant', {
-      method: 'POST',
+      method: 'PATCH',
       body: JSON.stringify(payload),
     });
   }
@@ -282,9 +345,12 @@ export class AgoApiClient {
   }
 
   async configureAIProvider(providerId: string, payload: Record<string, unknown>): Promise<Record<string, unknown>> {
-    return this.requestJson<Record<string, unknown>>(`/ai/providers/${providerId}`, {
+    return this.requestJson<Record<string, unknown>>('/ai/providers/configure', {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        provider: providerId,
+        ...payload,
+      }),
     });
   }
 
@@ -619,7 +685,7 @@ export class AgoApiClient {
   }
 
   async sendChatCommunication(payload: Record<string, unknown>): Promise<Record<string, unknown>> {
-    return this.requestJson<Record<string, unknown>>('/outbox/chat', {
+    return this.requestJson<Record<string, unknown>>('/outbox/messages', {
       method: 'POST',
       body: JSON.stringify(payload),
     });

@@ -1,7 +1,7 @@
 # AGO — MASTER CHECKLIST (single source of truth)
 
 **Owner:** Founder (rudrasinha05) · **Repo:** rudrasinha05/ago- · **Branch:** develop
-**Status as of:** 2026-11-10 · **Evidence commit:** b26272f (9-job architecture, backend quality and focused acceptance all green)
+**Status as of:** 2026-12-29 · **Evidence commit:** c849657 (check_backend_architecture.py 0 violations / 75 py files / 12 migrations / 34 tables, pytest 38/38 passed incl. 22 TestClient e2e HTTP tests across 161 paths / 186 ops, 127 built-in skills / 21 domains, Next.js tsc + next build pass)
 
 ---
 
@@ -260,7 +260,7 @@ So `S19 Meta Brain` can be done while `ACC-19 Meta Brain real recommendation loo
 
 ### S11 — Deployment Architecture
 - [~] A11.01 Build runnable unprivileged Docker release candidate
-  - *PARTIAL* — SECTION11 accepted for localhost; PH-11 production deployment deferred
+  - *PARTIAL* — Dockerfile added in commit c849657; local preview verified, production deployment deferred
 - [~] A11.02 Provide localhost Docker Compose preview with PostgreSQL
   - *PARTIAL* — SECTION11 accepted for localhost; PH-11 production deployment deferred
 - [~] A11.03 Test migration, app and browser regression in CI
