@@ -9,6 +9,26 @@ on:
 jobs:
   backend-checks:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ago_app
+          POSTGRES_PASSWORD: ago_ci_disposable_only
+          POSTGRES_DB: ago_ci_disposable
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd="pg_isready -U ago_app -d ago_ci_disposable"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=10
+    env:
+      AGO_ENV: test
+      AGO_DATABASE_URL: postgresql://ago_app:ago_ci_disposable_only@127.0.0.1:5432/ago_ci_disposable
+      AGO_AUTO_MIGRATE: "false"
+      AGO_ALLOW_SEED_DATA: "false"
+      AGO_ALLOW_PAID_CLOUD_APIS: "false"
     steps:
       - uses: actions/checkout@v4
 
@@ -26,12 +46,20 @@ jobs:
       - name: Run Architecture Policy Check
         run: python3 check_backend_architecture.py
 
+      - name: Verify & Apply Migrations (001..013)
+        run: |
+          PYTHONPATH=apps/backend python3 -m ago.db.migrations --verify-checksums
+          PYTHONPATH=apps/backend python3 -m ago.db.migrations --apply
+
+      - name: Run Ruff Lint
+        run: ruff check apps/backend/ago apps/backend/tests --select E9,F63,F7,F82,F401,F841
+
       - name: Python Compile Check
         run: |
           python3 -m py_compile scripts/start_ago.py scripts/doctor.py scripts/backup_db.py scripts/restore_db.py apps/backend/ago/*.py
 
       - name: Run Pytest
-        run: pytest
+        run: PYTHONPATH=apps/backend pytest
 
   frontend-build:
     runs-on: ubuntu-latest
