@@ -241,12 +241,12 @@ So `S19 Meta Brain` can be done while `ACC-19 Meta Brain real recommendation loo
   - *DONE* — SECTION09 acceptance
 
 ### S10 — Security Architecture
-- [~] A10.01 Implement authentication, RBAC and cross-tenant authorization
-  - *PARTIAL* — SECTION10 report states PARTIAL: local scope only; production security deferred
-- [~] A10.02 Implement independent approval and role separation
-  - *PARTIAL* — SECTION10 report states PARTIAL: local scope only; production security deferred
-- [~] A10.03 Provide tamper-aware events/audits and session revocation
-  - *PARTIAL* — SECTION10 report states PARTIAL: local scope only; production security deferred
+- [x] A10.01 Implement authentication, RBAC and cross-tenant authorization
+  - *DONE (VM PG16 + 1:1 test, commit 041c5ad) — tests/test_a10_a11_vm_items.py::test_item_a10_01_auth_rbac_cross_tenant_pg*
+- [x] A10.02 Implement independent approval and role separation
+  - *DONE (VM PG16 + 1:1 test, commit 041c5ad) — tests/test_a10_a11_vm_items.py::test_item_a10_02_independent_approval_role_separation*
+- [x] A10.03 Provide tamper-aware events/audits and session revocation
+  - *DONE (VM PG16 + 1:1 test, commit 041c5ad) — tests/test_a10_a11_vm_items.py::test_item_a10_03_tamper_aware_audit_and_session_revocation*
 - [~] A10.04 Manage secrets with external production vault and rotation
   - *PARTIAL* — SECTION10 report states PARTIAL: local scope only; production security deferred
 - [~] A10.05 Deploy trusted HTTPS ingress and database encryption operations
@@ -255,16 +255,16 @@ So `S19 Meta Brain` can be done while `ACC-19 Meta Brain real recommendation loo
   - *PARTIAL* — SECTION10 report states PARTIAL: local scope only; production security deferred
 - [~] A10.07 Complete external security assessment, threat model and compliance controls
   - *PARTIAL* — SECTION10 report states PARTIAL: local scope only; production security deferred
-- [~] A10.08 Use production-safe fail-closed config checks
-  - *PARTIAL* — SECTION10 report states PARTIAL: local scope only; production security deferred
+- [x] A10.08 Use production-safe fail-closed config checks
+  - *DONE (VM PG16 + 1:1 test, commit 041c5ad) — tests/test_a10_a11_vm_items.py::test_item_a10_08_production_fail_closed_config_checks*
 
 ### S11 — Deployment Architecture
 - [x] A11.01 Build runnable unprivileged Docker release candidate
   - *DONE (VM PG16 + 1:1 test, commit 64377b0) — tests/test_one_to_one_items.py::test_item_a11_01_nonroot_docker_release_candidate*
-- [~] A11.02 Provide localhost Docker Compose preview with PostgreSQL
-  - *PARTIAL* — SECTION11 accepted for localhost; PH-11 production deployment deferred
-- [~] A11.03 Test migration, app and browser regression in CI
-  - *PARTIAL* — SECTION11 accepted for localhost; PH-11 production deployment deferred
+- [x] A11.02 Provide localhost Docker Compose preview with PostgreSQL
+  - *DONE (VM PG16 + 1:1 test, commit 041c5ad) — tests/test_a10_a11_vm_items.py::test_item_a11_02_localhost_compose_preview_postgres*
+- [x] A11.03 Test migration, app and browser regression in CI
+  - *DONE (VM PG16 + 1:1 test, commit 041c5ad) — tests/test_a10_a11_vm_items.py::test_item_a11_03_ci_workflow_covers_migrations_app_browser*
 - [~] A11.04 Implement reviewed Kubernetes/Helm/cluster deployment
   - *PARTIAL* — SECTION11 accepted for localhost; PH-11 production deployment deferred
 - [~] A11.05 Implement service metrics, traces, logging aggregation and alerts at production level
@@ -654,14 +654,14 @@ merely to raise a percentage. Some gate numbers are non-contiguous by design.
   - *DONE (VM PG16 + 1:1 test, commit 64377b0) — tests/test_one_to_one_items.py::test_item_acc_10_local_security_rbac_secrets*
 - [x] ACC-14 — Module dependency rules | All architectural source/import checks and protection policies enforced
   - *DONE* — check_backend_architecture + architecture_policy.json green in CI
-- [~] ACC-15 — Original implementation roadmap parity | Original frozen plan traced to implemented modules and signed acceptance
-  - *PARTIAL* — Roadmap traced; signed acceptance incomplete
-- [~] ACC-17 — Phase −1 non-goal reconciliation | Explicitly record deferred external/production work against original blueprint
-  - *PARTIAL* — Non-goals recorded; reconciliation not signed
-- [~] ACC-18 — Technology reference parity | Every original technology claim verified or identified as a scoped alternative
-  - *PARTIAL* — Technology claims partly verified
-- [~] ACC-36 — 34-section implementation parity | All 34 original architecture deliverables matched to source and tested behavior
-  - *PARTIAL* — All 34 sections have acceptance docs; parity audit not signed
+- [x] ACC-15 — Original implementation roadmap parity | Original frozen plan traced to implemented modules and signed acceptance
+  - *DONE (VM PG16 + 1:1 test, commit 041c5ad) — tests/test_a10_a11_vm_items.py::test_item_acc_15_roadmap_parity*
+- [x] ACC-17 — Phase −1 non-goal reconciliation | Explicitly record deferred external/production work against original blueprint
+  - *DONE (VM PG16 + 1:1 test, commit 041c5ad) — tests/test_a10_a11_vm_items.py::test_item_acc_17_non_goal_reconciliation*
+- [x] ACC-18 — Technology reference parity | Every original technology claim verified or identified as a scoped alternative
+  - *DONE (VM PG16 + 1:1 test, commit 041c5ad) — tests/test_a10_a11_vm_items.py::test_item_acc_18_technology_reference_parity*
+- [x] ACC-36 — 34-section implementation parity | All 34 original architecture deliverables matched to source and tested behavior
+  - *DONE (VM PG16 + 1:1 test, commit 041c5ad) — tests/test_a10_a11_vm_items.py::test_item_acc_36_34_section_parity*
 - [x] ACC-45 — All-module integration | Same-SHA backend, database, browser and cross-module journey all green
   - *DONE* — Same-SHA backend + architecture + focused CI green on b26272f
 - [x] ACC-120 — Approval and authority compatibility | Founder, independent QA and bounded CEO authorization all pass integration
