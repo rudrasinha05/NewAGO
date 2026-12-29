@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Badge, Button } from '@ago/ui';
 import {
   Activity,
@@ -121,6 +121,24 @@ export function ConsoleShell() {
 
   const [activeWorkspace, setActiveWorkspace] = useState<WorkspaceId>('control-center');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Ensure horizontally scrollable DataTable wrappers are keyboard-focusable (WCAG 2.1 AA)
+  useEffect(() => {
+    const main = document.getElementById('main-content');
+    if (!main) return;
+    main.querySelectorAll<HTMLElement>('.ago-table-wrapper').forEach((wrapper) => {
+      if (!wrapper.hasAttribute('tabindex')) {
+        wrapper.setAttribute('tabindex', '0');
+      }
+      if (!wrapper.hasAttribute('role')) {
+        wrapper.setAttribute('role', 'region');
+      }
+      if (!wrapper.hasAttribute('aria-label')) {
+        const caption = wrapper.querySelector('caption')?.textContent?.trim();
+        wrapper.setAttribute('aria-label', caption || 'Scrollable data table');
+      }
+    });
+  }, [activeWorkspace]);
 
   const activeNav =
     WORKSPACES.find((w) => w.id === activeWorkspace) ?? WORKSPACES[0]!;

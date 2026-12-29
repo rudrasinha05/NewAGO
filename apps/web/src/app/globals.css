@@ -121,6 +121,8 @@
 
 /* Shared Design System Primitives (@ago/ui) */
 .ago-panel {
+  min-width: 0;
+  max-width: 100%;
   background-color: var(--ago-surface);
   border: 1px solid var(--ago-border);
   border-radius: 0.5rem;
@@ -551,6 +553,7 @@
   max-height: 88vh;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   background-color: var(--ago-surface);
   border: 1px solid var(--ago-border-strong);
   border-radius: 0.5rem;
@@ -558,6 +561,7 @@
 }
 
 .ago-modal-header {
+  flex-shrink: 0;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -580,15 +584,22 @@
 }
 
 .ago-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
   padding: 1.1rem 1.25rem;
   overflow-y: auto;
 }
 
 .ago-modal-footer {
+  flex-shrink: 0;
+  position: relative;
+  z-index: 1;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 0.6rem;
   padding: 0.85rem 1.25rem;
+  background-color: var(--ago-surface);
   border-top: 1px solid var(--ago-border);
 }

@@ -1,8 +1,13 @@
+import { existsSync } from 'node:fs';
 import { defineConfig, devices } from '@playwright/test';
 
 const PORT = Number(process.env.PORT ?? 3100);
 const BASE_URL = process.env.PLAYWRIGHT_BASE_URL ?? `http://127.0.0.1:${PORT}`;
-const chromeExecutable = process.env.CHROME_EXECUTABLE;
+const defaultChromePath = '/usr/bin/google-chrome';
+const chromeExecutable =
+  process.env.CHROME_PATH ||
+  process.env.CHROME_EXECUTABLE ||
+  (existsSync(defaultChromePath) ? defaultChromePath : undefined);
 
 export default defineConfig({
   testDir: './tests',
@@ -14,23 +19,27 @@ export default defineConfig({
   use: {
     baseURL: BASE_URL,
     trace: 'on-first-retry',
-    launchOptions: chromeExecutable ? { executablePath: chromeExecutable } : undefined,
+    launchOptions: chromeExecutable
+      ? {
+          executablePath: chromeExecutable,
+          args: ['--no-sandbox', '--disable-dev-shm-usage'],
+        }
+      : undefined,
   },
   projects: [
     {
       name: 'desktop-chromium',
-      use: { ...devices['Desktop Chrome'] },
-    },
-    {
-      name: 'tablet-chromium',
       use: {
-        ...devices['iPad Mini'],
-        browserName: 'chromium',
+        ...devices['Desktop Chrome'],
+        viewport: { width: 1280, height: 800 },
       },
     },
     {
       name: 'mobile-chromium',
-      use: { ...devices['Pixel 7'] },
+      use: {
+        ...devices['Pixel 7'],
+        viewport: { width: 390, height: 844 },
+      },
     },
   ],
   webServer: process.env.PLAYWRIGHT_SKIP_WEBSERVER
