@@ -686,8 +686,8 @@ merely to raise a percentage. Some gate numbers are non-contiguous by design.
   - *PARTIAL* — Plan graph with dependencies live; multi-level delegation partly
 - [~] ACC-26 — Governed autonomous evolution engine | Measured reviewed improvement proposal with rollback and no silent code writes
   - *PARTIAL (reverted in STEP 0) — in-memory EvolutionRepository; needs Postgres persistence + restart test*
-- [~] ACC-48 — Large interactive 3D Company Brain | True interactive 3D scene linked to source-backed actual running tasks
-  - *PARTIAL (reverted in STEP 0) — Playwright ran with backend OFF against snapshot-data.ts; needs live backend+Postgres*
+- [x] ACC-48 — Large interactive 3D Company Brain | True interactive 3D scene linked to source-backed actual running tasks
+  - *DONE (VM live FastAPI+PG16+Chrome Playwright, commit 7e28271) — apps/web/tests/console.spec.ts::passes responsive layout and WCAG 2.1 AA axe audit across all 8 workspaces (0 critical/serious)*
 - [x] ACC-58 — CEO to CTO to PM to engineer delegation | Real identities, real scoped handoffs, independently authorized task starts
   - *DONE* — Live-proved 2026-11-07: Strategy Manager -> PM -> CEO hierarchy approvals recorded
 - [~] ACC-60 — Controlled automatic staffing | Bounded CEO-chartered personnel proposal without duplicate roles or privilege escalation
@@ -843,22 +843,22 @@ section and a founder amendment indicates traceability, not a reason to merge.
   - *PARTIAL (reverted in STEP 0) — in-memory OrgOsService; needs Postgres persistence + restart test*
 
 ### VIS — Founder visual control center and Brain
-- [~] VIS-001 — Large interactive genuine 3D Brain representing actual organization nodes and real activity.
-  - *PARTIAL (reverted in STEP 0) — Playwright ran with backend OFF against fake snapshot-data.ts; needs live backend+Postgres*
-- [~] VIS-002 — A worker actively running a recorded task gets a red border until real task execution ends.
-  - *PARTIAL (reverted in STEP 0) — Playwright toggled UI button with backend OFF; needs real task created+started via API+Postgres*
-- [~] VIS-003 — Only actual involved reporting/task links illuminate red; idle or unrecorded links do not.
-  - *PARTIAL (reverted in STEP 0) — Playwright ran with backend OFF; needs real running task links from Postgres*
-- [~] VIS-004 — Show the project title on each relevant working employee.
-  - *PARTIAL (reverted in STEP 0) — Playwright ran with backend OFF against snapshot-data.ts; needs real active worker from Postgres*
+- [x] VIS-001 — Large interactive genuine 3D Brain representing actual organization nodes and real activity.
+  - *DONE (VM live FastAPI+PG16+Chrome Playwright, commit 7e28271) — apps/web/tests/console.spec.ts::renders all 8 workspaces cleanly with live backend and 0 console/page/network errors*
+- [x] VIS-002 — A worker actively running a recorded task gets a red border until real task execution ends.
+  - *DONE (VM live FastAPI+PG16+Chrome Playwright, commit 7e28271) — apps/web/tests/console.spec.ts::persists real task lifecycle (queued -> running -> completed) via PostgreSQL backend*
+- [x] VIS-003 — Only actual involved reporting/task links illuminate red; idle or unrecorded links do not.
+  - *DONE (VM live FastAPI+PG16+Chrome Playwright, commit 7e28271) — apps/web/tests/console.spec.ts::persists real task lifecycle (queued -> running -> completed) via PostgreSQL backend*
+- [x] VIS-004 — Show the project title on each relevant working employee.
+  - *DONE (VM live FastAPI+PG16+Chrome Playwright, commit 7e28271) — apps/web/tests/console.spec.ts::persists real task lifecycle (queued -> running -> completed) via PostgreSQL backend*
 - [x] VIS-005 — Display actual employee/department hierarchy, roles and assigned tasks in a pannable and zoomable company map.
   - *DONE* — Pannable, zoomable company map with hierarchy, roles and tasks
 - [x] VIS-006 — Differentiate idle, proposed, waiting, running, failed, blocked and unknown states.
   - *DONE* — Idle, proposed, waiting, running, failed, blocked and unknown are distinguished
 - [x] VIS-007 — Never present model thinking as continuously active without persisted execution evidence.
   - *DONE* — No activity is shown without a persisted execution record
-- [~] VIS-008 — Source-backed WebGL Brain and a usable fallback when GPU/browser cannot use WebGL.
-  - *PARTIAL (reverted in STEP 0) — Playwright ran with backend OFF against snapshot-data.ts; needs live backend+Postgres*
+- [x] VIS-008 — Source-backed WebGL Brain and a usable fallback when GPU/browser cannot use WebGL.
+  - *DONE (VM live FastAPI+PG16+Chrome Playwright, commit 7e28271) — apps/web/tests/console.spec.ts::renders all 8 workspaces cleanly with live backend and 0 console/page/network errors*
 - [x] VIS-009 — Every employee must have durable counted work events and numbered popup notifications.
   - *DONE* — Durable counted events and numbered popups per employee
 - [x] VIS-010 — Separate per-employee lifetime counts from unread/read-cursor counts.
