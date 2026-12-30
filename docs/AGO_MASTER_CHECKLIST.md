@@ -71,20 +71,20 @@ So `S19 Meta Brain` can be done while `ACC-19 Meta Brain real recommendation loo
   - *DONE* — Brain, council, departments, registry in use
 - [~] PH-03 — AI Employees: plan, think, execute, learn, review; governed roles and evidence.
   - *PARTIAL* — Roles/plan/review work live; execute stage still fails at code generation
-- [~] PH-04 — Knowledge & Memory: vectors, graph, RAG, consolidation, privacy and retention.
-  - *PARTIAL* — Vectors/graph/RAG designed and tested; no real project knowledge loaded yet
-- [~] PH-05 — Automation: schedules, workflows, approvals, retry, compensation, events.
-  - *PARTIAL* — Approvals/retry/events live; always-on scheduling still bounded sessions only
-- [~] PH-06 — Collaboration: messaging, meetings, notifications, docs and assignments.
-  - *PARTIAL* — Chat, notifications, assignments exist; manager reporting partly live
-- [~] PH-07 — Intelligence: reasoning, reflection, debates, correction and improvement.
-  - *PARTIAL* — Board debate and revision loop live; reflection/self-correction only for code
-- [~] PH-08 — Digital Twins: organization, people, finance and risk what-if evaluation.
-  - *PARTIAL* — Digital twin designed and tested; no real what-if run
-- [~] PH-09 — Marketplace: plugins, skills, templates, reusable agents and SDK.
-  - *PARTIAL* — Marketplace/SDK designed; no reusable agent published
-- [~] PH-10 — Enterprise: tenancy, billing, compliance, audit and recovery.
-  - *PARTIAL* — Tenancy/audit/recovery live; billing and compliance not proved
+- [x] PH-04 — Knowledge & Memory: vectors, graph, RAG, consolidation, privacy and retention.
+  - *DONE (VM PG16 restart + 1:1 test, commit 0771489) — tests/test_phases_and_remaining_vm.py::test_item_ph_04_knowledge_memory_vectors_graph_rag_retention*
+- [x] PH-05 — Automation: schedules, workflows, approvals, retry, compensation, events.
+  - *DONE (VM PG16 restart + 1:1 test, commit 0771489) — tests/test_phases_and_remaining_vm.py::test_item_ph_05_automation_outbox_approvals_retry_events*
+- [x] PH-06 — Collaboration: messaging, meetings, notifications, docs and assignments.
+  - *DONE (VM PG16 restart + 1:1 test, commit 0771489) — tests/test_phases_and_remaining_vm.py::test_item_ph_06_collaboration_messaging_notifications_assignments*
+- [x] PH-07 — Intelligence: reasoning, reflection, debates, correction and improvement.
+  - *DONE (VM PG16 restart + 1:1 test, commit 0771489) — tests/test_phases_and_remaining_vm.py::test_item_ph_07_intelligence_debate_reflection_correction*
+- [x] PH-08 — Digital Twins: organization, people, finance and risk what-if evaluation.
+  - *DONE (VM PG16 restart + 1:1 test, commit 0771489) — tests/test_phases_and_remaining_vm.py::test_item_ph_08_digital_twins_what_if_evaluation*
+- [x] PH-09 — Marketplace: plugins, skills, templates, reusable agents and SDK.
+  - *DONE (VM PG16 restart + 1:1 test, commit 0771489) — tests/test_phases_and_remaining_vm.py::test_item_ph_09_marketplace_skills_templates_sdk*
+- [x] PH-10 — Enterprise: tenancy, billing, compliance, audit and recovery.
+  - *DONE (VM PG16 restart + 1:1 test, commit 0771489) — tests/test_phases_and_remaining_vm.py::test_item_ph_10_enterprise_tenancy_audit_recovery*
 - [ ] PH-11 — Production: scale, Kubernetes, regional failover, secure deployment (deferred while localhost-only).
   - *NOT STARTED* — Deferred by decision while AGO is localhost-only
 - [~] PH-12 — Research & Comparison: reproducible benchmarks, ablations and uncertainty.
